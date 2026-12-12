@@ -1,18 +1,6 @@
 ---
-/* Orbit ile giren okuyucunun profili.
- *
- * Bugün gösterecek çok şey yok ve bu bilinçli: sayfa ileride eklenecek
- * şeylerin (kaydedilen haberler, bildirim tercihleri, oturum yönetimi) duracağı
- * yeri şimdiden açıyor. Boş bir kabuk değil ama — burada duran her şey gerçek
- * ve doğrulanmış veri; doldurmak için uydurma alan koymadım.
- *
- * Denetim bağlantısı burada, çünkü `/denetim` hiçbir yerden bağlanmamış bir
- * adres olarak unutulmaya çok müsaitti.
- *
- * `src/pages/` altında DEĞİL: oturum okuyor, yani `prerender = false`
- * gerektiriyor ve adaptörsüz statik derlemeyi kırardı. Sunucu uçlarının
- * tamamı gibi `injectRoute` ile geliyor.
- */
+/* Orbit profili ve oturum yönetimi yalnız SSR ile sunulur.
+ * Yayıncı ve yönetici bağlantıları ayrı yetki kontrollerine bağlıdır. */
 export const prerender = false;
 
 import InfoPageLayout from '../../layouts/InfoPageLayout.astro';
@@ -31,7 +19,7 @@ Astro.response.headers.set('x-robots-tag', 'noindex');
    doğru olurdu — ama giriş POST ile başlıyor (CSRF için) ve GET yönlendirmesi
    onu kuramaz. Ana sayfada giriş düğmesi zaten var. */
 if (!veritabani || !okuyucu) {
-	return new Response(null, { status: 302, headers: { location: '/' } });
+	return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'private, no-store' } });
 }
 
 /* Yayıncı mı? Kendi satırı ya da adına çalışan bir ajanın satırı sayılıyor —
@@ -67,30 +55,28 @@ const tarih = katilim
 ---
 
 <InfoPageLayout noindex={true}
-	title="Profil"
-	description="Orbit hesabınla Equinox Haber'de neye erişebildiğin."
+	title="Profilim"
+	description="Equinox Haber’deki Orbit hesabın ve oturum bilgilerin."
 	kicker="Hesap"
 	updatedLabel=""
 >
-	<section class="profil-kimlik">
+	<div class="profil-kimlik">
 		{okuyucu.pictureUrl && (
 			<img class="profil-avatar" src={okuyucu.pictureUrl} alt="" width="72" height="72" loading="lazy" />
 		)}
 		<div>
 			<h2>{okuyucu.displayName ?? 'Orbit hesabı'}</h2>
 			<p class="profil-alt">
-				Orbit ile giriş yaptın{tarih ? ` · ${tarih} tarihinden beri` : ''}.
+				{tarih ? `Katılım tarihi: ${tarih}` : 'Orbit ile giriş yaptın.'}
 			</p>
 		</div>
-	</section>
+	</div>
 
-	<h2>Erişimin</h2>
-	<ul class="profil-liste">
-		<li><strong>Haber okuma</strong> — giriş gerekmiyor, herkese açık.</li>
-		{yayinci
-			? <li><strong>Yayıncı</strong> — haber yayımlayabilir, yayından kaldırabilir ve panoyu görebilirsin.</li>
-			: <li>Yayıncı yetkin yok. Bu sayfada şimdilik gösterilecek başka bir şey de yok; kaydedilen haberler ve tercihler buraya gelecek.</li>}
-	</ul>
+	<section>
+		<h2>Haber okuma</h2>
+		<p><a href="/">Gündemdeki haberleri</a> oturum açmadan da okuyabilirsin.</p>
+		<p><a href="/gizlilik-politikasi/">Hesap bilgilerin nasıl kullanılıyor?</a></p>
+	</section>
 
 	{ajanlar && (ajanlar.results ?? []).length > 0 && (
 		<Fragment>
@@ -128,11 +114,13 @@ const tarih = katilim
 		</Fragment>
 	)}
 
-	<h2>Çıkış</h2>
-	<p>Oturumun otuz gün sonra kendiliğinden sona eriyor; yenilenmiyor.</p>
-	<form method="POST" action="/cikis" data-astro-reload>
-		<button type="submit" class="profil-cikis">Çıkış yap</button>
-	</form>
+	<section>
+		<h2>Oturum</h2>
+		<p>Haber oturumun girişten 30 gün sonra sona erer. Buradan çıkış yaptığında Orbit hesabın diğer sitelerde açık kalır.</p>
+		<form method="POST" action="/cikis" data-astro-reload>
+			<button type="submit" class="profil-cikis">Çıkış yap</button>
+		</form>
+	</section>
 </InfoPageLayout>
 
 <style>
@@ -144,10 +132,9 @@ const tarih = katilim
 	.profil-liste li { margin-bottom: .4rem; }
 	.profil-baglanti { font-weight: 600; }
 	.profil-cikis {
-		font: inherit; font-size: .9rem; cursor: pointer;
-		padding: .5rem 1rem; border-radius: .5rem;
-		background: transparent; color: inherit;
-		border: 1px solid currentColor; opacity: .8;
+		font: inherit; font-size: .95rem; font-weight: 650; cursor: pointer;
+		min-height: 44px; padding: .5rem 1rem;
+		background: transparent; color: inherit; border: 1px solid currentColor;
 	}
-	.profil-cikis:hover { opacity: 1; }
+	.profil-cikis:hover { color: var(--text-accent); }
 </style>

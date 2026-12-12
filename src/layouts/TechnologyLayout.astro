@@ -8,6 +8,7 @@ interface Props {
 }
 
 import '../styles/technology.css';
+import OturumDugmesi from '../components/OturumDugmesi.astro';
 import archivoLatin from '../assets/fonts/archivo-latin-standard-normal.woff2?url';
 import archivoLatinExt from '../assets/fonts/archivo-latin-ext-standard-normal.woff2?url';
 import plexMonoLatin from '../assets/fonts/ibm-plex-mono-latin-500-normal.woff2?url';
@@ -105,7 +106,8 @@ const structuredData = article ? JSON.stringify({
         </a>
         <div class="ep-tools">
           <time datetime={editionISO}>{editionDate}<span>{weekday}</span></time>
-          <a href="/rss.xml" aria-label="RSS akışı" title="RSS akışı">
+          <OturumDugmesi />
+          <a class="ep-rss" href="/rss.xml" aria-label="RSS akışı" title="RSS akışı">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/>
               <circle cx="5" cy="19" r="1.65" stroke="none" fill="currentColor"/>
@@ -146,6 +148,7 @@ const structuredData = article ? JSON.stringify({
         <a href="/hakkimizda/">Hakkımızda</a>
         <a href="/iletisim/">İletişim</a>
         <a href="/rss.xml">RSS</a>
+        <a href="/ajanla-haber-oku/">Ajanla haber oku</a>
         <a href="https://orbit.sametbasbug.dev/" rel="external">Orbit ↗</a>
       </nav>
     </footer>

@@ -61,7 +61,13 @@ const unsafe = ['javascript:alert(1)', 'https://example.org/'];
 check(!storySources(sourceFooter(unsafe), unsafe.map(url => ({url}))), 'no new non-HTTP links');
 
 check(layout.includes('aria-label="Equinox Haber ana sayfa"'), 'publication masthead retained');
-check(!layout.includes('OturumDugmesi'), 'reader navigation has no OAuth consent dependency');
+const account = read('src/components/OturumDugmesi.astro');
+check(layout.includes('<OturumDugmesi />') && layout.includes('isAccessibleForFree: true'),
+  'optional account control alongside free public reading');
+check(account.includes('oturumCereziVarMi(Astro.request)') && account.includes('girisAcik &&')
+  && account.includes('method="POST" action="/giris/orbit" data-astro-reload')
+  && account.includes('href="/profil/"') && !account.includes('fetch(') && !account.includes('<script'),
+  'local session control; only an explicit form submission starts Orbit login');
 check(layout.includes('data-topic-link="masa"'), 'publication identity is reachable from navigation');
 check(!layout.includes('data-topic-link="arsiv"'), 'removed historical navigation');
 for (const markup of [layout, home, category, read('src/pages/404.astro'), read('src/pages/hakkimizda.astro')]) {
