@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { storyImage } from '../src/data/storyImage.ts';
+import { storySources } from '../src/data/storySources.ts';
 
 const read = path => readFileSync(path, 'utf8');
 const home = read('src/components/news/TechnologyHome.astro');
@@ -30,6 +31,34 @@ for (const surface of [home, category, read('src/components/news/TechnologyCard.
   check(surface.includes('storyImage(') && /<img\b[^>]*\balt=\{image\.alt\}/u.test(surface),
     'front page, categories, cards and story use accessible cover images');
 }
+
+const prose = '<p><a href="https://example.org/">Metindeki bağlantı</a></p>';
+const urls = [
+  'https://www.reachthefinals.com/patchnotes/12-70',
+  'https://www.nvidia.com/en-us/geforce/news/reflex-2-the-finals-pc-latency-optimization-guide/',
+  'https://www.nvidia.com/en-us/geforce/news/reflex-2-frame-warp-available-now-in-the-finals/',
+];
+function sourceFooter(urls) {
+  const links = urls.map(url => `<a href="${url.replaceAll('&', '&#x26;')}">${new URL(url).hostname}</a>`);
+  return prose + '<h2 id="kaynaklar">Kaynaklar</h2><ul><li>Ana kaynak: ' + links[0] + '</li></ul>'
+    + '<h2 id="ek-kaynaklar">Ek kaynaklar</h2><ul>' + links.slice(1).map(link => `<li>${link}</li>`).join('') + '</ul>';
+}
+const rows = urls.map(url => ({url}));
+const html = sourceFooter(urls);
+const sources = storySources(html, rows);
+check(sources?.bodyHtml === prose && sources.items.every((item, i) => item.url === urls[i]),
+  'prose links and ordered source URLs preserved');
+check(sources.items[1].title.includes('rehberi') && sources.items[2].title.includes('duyurusu')
+  && sources.items.slice(1).every(item => item.domain === 'nvidia.com'), 'document labels follow their URLs, not positions');
+check(!storySources(null, rows) && !storySources(html, []) && !storySources(html, rows.toReversed())
+  && !storySources(html + '<p>Not</p>', rows), 'legacy or mismatched source sections keep original content');
+const sample = ['new-guide?a=1&b=2', 'new-guide?a=2', '%3Cimg%3E', '%FF', '123'].map(path => 'https://example.org/' + path);
+const fallback = storySources(sourceFooter(sample), sample.map(url => ({url})));
+check(fallback?.items[0].title === 'New guide' && fallback.items[0].url === sample[0]
+  && new Set(fallback.items.map(item => item.title)).size === sample.length
+  && fallback.items.every(item => !/[<>&?]/u.test(item.title)), 'distinct plain-text path labels, no query data or markup');
+const unsafe = ['javascript:alert(1)', 'https://example.org/'];
+check(!storySources(sourceFooter(unsafe), unsafe.map(url => ({url}))), 'no new non-HTTP links');
 
 check(layout.includes('aria-label="Equinox Haber ana sayfa"'), 'publication masthead retained');
 check(!layout.includes('OturumDugmesi'), 'reader navigation has no OAuth consent dependency');
