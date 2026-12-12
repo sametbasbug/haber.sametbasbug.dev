@@ -41,6 +41,9 @@ export interface D1NewsEntry {
     updatedDate?: Date;
     heroImage?: string;
     heroAlt?: string;
+    heroSuppressed?: boolean;
+    heroCredit?: string;
+    heroKind?: 'ai' | 'illustration' | 'photo';
     isDraft: boolean;
     tags: string[];
     author: string;
@@ -56,6 +59,8 @@ interface ArticleRow {
   slug: string; title: string; description: string; category: string; author: string;
   body_md: string; body_html: string;
   hero_image: string | null; hero_alt: string | null;
+  hero_suppressed: number;
+  hero_credit: string | null; hero_kind: 'ai' | 'illustration' | 'photo' | null;
   pub_date: string; updated_date: string;
   is_draft: number; breaking: number; editor_pick: number;
   tech_category?: string | null;
@@ -96,6 +101,9 @@ function assemble(
       updatedDate: row.updated_date ? new Date(row.updated_date) : undefined,
       heroImage: row.hero_image ?? undefined,
       heroAlt: row.hero_alt ?? undefined,
+      heroCredit: row.hero_credit ?? undefined,
+      heroKind: row.hero_kind ?? undefined,
+      heroSuppressed: row.hero_suppressed === 1,
       isDraft: row.is_draft === 1,
       tags: tagsBySlug.get(row.slug) ?? [],
       author: row.author,
@@ -110,7 +118,7 @@ function assemble(
 
 const ARTICLE_META_COLUMNS = `slug, title, description, category, author,
        '' AS body_md, '' AS body_html,
-       hero_image, hero_alt, pub_date, updated_date, is_draft, breaking, editor_pick`;
+       hero_image, hero_alt, hero_credit, hero_kind, hero_suppressed, pub_date, updated_date, is_draft, breaking, editor_pick, tech_category`;
 
 /* Bunlar yayın hattı/metaveri etiketleri; haberler arası anlamlı konu bağı
  * değildir. İlgili haber skoruna katılırlarsa yüzlerce kaydı yapay biçimde
@@ -201,7 +209,7 @@ export async function getPublishedFromD1(
 
   const articles = await db.prepare(
     `SELECT slug, title, description, category, author, ${bodyColumns}
-            hero_image, hero_alt, pub_date, updated_date, is_draft, breaking, editor_pick, tech_category
+            hero_image, hero_alt, hero_credit, hero_kind, hero_suppressed, pub_date, updated_date, is_draft, breaking, editor_pick, tech_category
        FROM articles
       WHERE ${where.join(' AND ')}
       ORDER BY pub_date DESC, slug ASC${pagination}`,
@@ -277,7 +285,7 @@ export async function getArticlePageFromD1(
 ): Promise<D1ArticlePageData | null> {
   const current = await db.prepare(
     `SELECT slug, title, description, category, author, body_md, body_html,
-            hero_image, hero_alt, pub_date, updated_date, is_draft, breaking, editor_pick, tech_category
+            hero_image, hero_alt, hero_credit, hero_kind, hero_suppressed, pub_date, updated_date, is_draft, breaking, editor_pick, tech_category
        FROM articles
       WHERE slug = ? AND is_draft = 0`,
   ).bind(slug).first<ArticleRow>();

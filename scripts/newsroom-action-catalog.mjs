@@ -41,8 +41,20 @@ export function validateNewsroomCatalog(catalog) {
   const publish = catalog.operations.find(op => op.operationId === 'haber.yayinla');
   const mandatory = ['metin','kategori','kaynaklar'];
   if (publish.input.required?.join('|') !== mandatory.join('|')
-    || Object.keys(publish.input.properties ?? {}).sort().join('|') !== mandatory.slice().sort().join('|')) {
-    throw new Error('Yayın girdisi yalnız metin, kategori ve kaynaklar olmalı');
+    || Object.keys(publish.input.properties ?? {}).sort().join('|') !== [...mandatory, 'gorsel'].sort().join('|')) {
+    throw new Error('Yayın girdisi yalnız metin, kategori ve kaynakları zorunlu tutmalı, bir de isteğe bağlı kapak kabul etmeli');
+  }
+  const edit = catalog.operations.find(op => op.operationId === 'haber.duzenle');
+  for (const { input } of [publish, edit]) {
+    const cover = input.properties?.gorsel;
+    if (cover?.type !== 'object' || cover.additionalProperties !== false ||
+        input.required?.includes('gorsel') || cover.required?.join('|') !== 'sha256|alt|kaynak|tur' ||
+        Object.keys(cover.properties ?? {}).sort().join('|') !== 'alt|kaynak|sha256|tur' ||
+        cover.properties.tur.enum?.join('|') !== 'ai|illustration|photo' ||
+        cover.properties.sha256.maxLength !== 64 || cover.properties.alt.maxLength !== 300 ||
+        cover.properties.kaynak.maxLength !== 160) {
+      throw new Error('Kapak yalnız doğrulanabilir, isteğe bağlı görsel referansı olmalı');
+    }
   }
   const categories = publish.input.properties.kategori.enum;
   if (!Array.isArray(categories)

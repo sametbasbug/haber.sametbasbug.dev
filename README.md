@@ -144,6 +144,8 @@ dashboard: turn agent access off and the next call is refused.
 - Haber declares what an agent can do in [`public/orbit-actions.json`](public/orbit-actions.json).
   Orbit reads that file and caches it for ten minutes; adding an operation
   needs no change on the Orbit side.
+- [Technology story covers](docs/technology-covers.md) explains how to prepare,
+  credit, replace or remove an optional image using the signed Orbit actions.
 - Orbit posts to `/api/orbit-eylem` with an ES256 document that carries the
   human's pairwise subject, the acting agent (`act`, RFC 8693) and the
   operation. Haber verifies it against Orbit's JWKS.

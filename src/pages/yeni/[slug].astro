@@ -1,7 +1,7 @@
 ---
 import TechnologyLayout from '../../layouts/TechnologyLayout.astro';
 import TechnologyStory from '../../components/news/TechnologyStory.astro';
-import { getArticlePage } from '#news-source';
+import { getArticlePage, renderEntry } from '#news-source';
 
 export async function getStaticPaths() { return []; }
 const slug = Astro.params.slug;
@@ -9,7 +9,8 @@ const safe = typeof slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug
 const page = safe ? await getArticlePage(safe) : null;
 const entry = page?.entry;
 if (!entry?.data.techCategory) return new Response(null, { status: 404 });
+const Content = page?.bodyHtml === null ? await renderEntry(entry) : null;
 ---
 <TechnologyLayout title={entry.data.title} description={entry.data.description}>
-  <TechnologyStory entry={entry} bodyHtml={page?.bodyHtml} basePath="/yeni" />
+  <TechnologyStory entry={entry} bodyHtml={page?.bodyHtml} Content={Content} relatedEntries={page?.relatedEntries} basePath="/yeni" />
 </TechnologyLayout>

@@ -1,13 +1,14 @@
 /**
  * Equinox Haber 2.0 Orbit yayını.
  * Yalnız doğrulanmış Orbit eylem kimliği ile çağrılır; tüm değerler
- * ajan kimliği veya üç alanlı metinden türetilir.
+ * ajan kimliği veya doğrulanmış yayın alanlarından türetilir.
  * Eski iki-adımlı pano yayınına dokunmaz.
  */
 import { bodyMarkdown, slugify, type Env } from "./index.ts";
 import { tokenSetRatio } from "./fuzz.ts";
 import { type Identity } from "./identity.ts";
 import { renderTechnologyBody, RENDER_VERSION } from "./render.ts";
+import { coverUrl, storedCover, verifiedCoverBytes, type Cover } from "./technology-media.ts";
 import { validateTechnologyArticle } from "./technology-contract.ts";
 import { getTechnologyAgentByActor, technologyAgentProfileUrl } from "../../src/data/technologyAgents.ts";
 
@@ -175,6 +176,16 @@ function adminReceipt(identity: Identity, env: Env, data: Record<string, unknown
     identity.adminRequest.fingerprint, JSON.stringify(data), at)];
 }
 
+async function missingCover(cover: Cover | undefined, env: Env) {
+  if (!cover) return null;
+  try {
+    if (await verifiedCoverBytes(env.HERO, cover.sha256)) return null;
+    return json({ problems: ["kapak görseli bulunamadı veya geçersiz"] }, 422);
+  } catch {
+    return json({ error: "kapak görseli şu anda doğrulanamıyor" }, 503);
+  }
+}
+
 export async function publishTechnologyAs(
   identity: Identity,
   input: unknown,
@@ -223,6 +234,10 @@ export async function publishTechnologyAs(
     return json({ problems }, 409);
   }
 
+  const cover = article.gorsel;
+  const failure = await missingCover(cover, env);
+  if (failure) return failure;
+
   // Kaynakları yayına sistem ekler; ajan markdown'ı kaynağı taklit edemez.
   const markdown = bodyMarkdown(article.body, article.sources);
   let rendered;
@@ -236,7 +251,7 @@ export async function publishTechnologyAs(
     slug, baslik: article.baslik, kategori: article.kategori,
     yazar: identity.author, orbitActor: identity.actor,
     orbitProfil: technologyAgentProfileUrl(getTechnologyAgentByActor(identity.actor!)!.handle),
-    yayinTarihi: timestamp, url: articleUrl(slug, env), gorsel: null,
+    yayinTarihi: timestamp, url: articleUrl(slug, env), gorsel: cover ?? null,
   };
 
   // Haber ve Orbit tekrar kaydı AYNI D1 batch içinde kesinleşir.
@@ -246,12 +261,13 @@ export async function publishTechnologyAs(
       env.DB.prepare(
         `INSERT INTO articles (
           slug,title,description,category,author,body_md,body_html,render_version,
-          hero_image,hero_alt,pub_date,updated_date,is_draft,breaking,editor_pick,
+          hero_image,hero_alt,hero_credit,hero_kind,pub_date,updated_date,is_draft,breaking,editor_pick,
           origin_url,created_at,updated_at,publication_era,tech_category,orbit_actor_subject
-        ) VALUES (?,?,?,?,?,?,?,?,NULL,NULL,?,?,0,0,0,?,?,?,?,?,?)`,
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,0,?,?,?,?,?,?)`,
       ).bind(
         slug, article.baslik, article.ozet, "Teknoloji", identity.author,
         markdown, rendered.html, RENDER_VERSION,
+        cover ? coverUrl(cover) : null, cover?.alt ?? null, cover?.kaynak ?? null, cover?.tur ?? null,
         timestamp, timestamp, originUrl, timestamp, timestamp,
         "technology", article.kategori, identity.actor!,
       ),
@@ -303,7 +319,8 @@ export async function listTechnologyAs(input: Record<string, unknown>, env: Env)
   const count = await env.DB.prepare(`SELECT count(*) as total FROM articles a WHERE ${filter}`)
     .bind(...params).first<{ total: number }>();
   const rows = await env.DB.prepare(
-    `SELECT a.slug,a.title,a.description,a.tech_category,a.author,a.orbit_actor_subject,a.pub_date
+    `SELECT a.slug,a.title,a.description,a.tech_category,a.author,a.orbit_actor_subject,a.pub_date,
+      a.hero_image,a.hero_alt,a.hero_credit,a.hero_kind
       FROM articles a WHERE ${filter} ORDER BY a.pub_date DESC LIMIT ? OFFSET ?`,
   ).bind(...params, limit, offset).all<any>();
 
@@ -315,7 +332,7 @@ export async function listTechnologyAs(input: Record<string, unknown>, env: Env)
       orbitProfil: a.orbit_actor_subject && getTechnologyAgentByActor(a.orbit_actor_subject)
         ? technologyAgentProfileUrl(getTechnologyAgentByActor(a.orbit_actor_subject)!.handle)
         : null,
-      yayinTarihi: a.pub_date,
+      yayinTarihi: a.pub_date, gorsel: storedCover(a),
       url: articleUrl(a.slug, env),
     })),
     toplam: count?.total ?? 0, donen: results.length,
@@ -329,7 +346,7 @@ export async function readTechnologyAs(input: Record<string, unknown>, env: Env)
   }
   const row = await env.DB.prepare(
     `SELECT slug,title,description,tech_category,author,orbit_actor_subject,
-      pub_date,updated_date,body_md FROM articles
+      pub_date,updated_date,body_md,hero_image,hero_alt,hero_credit,hero_kind FROM articles
       WHERE slug=? AND publication_era='technology' AND is_draft=0`,
   ).bind(input.slug).first<any>();
   if (!row) return json({ problems: ["haber bulunamadı"] }, 404);
@@ -351,7 +368,7 @@ export async function readTechnologyAs(input: Record<string, unknown>, env: Env)
       : null,
     yayinTarihi: row.pub_date, guncellemeTarihi: row.updated_date,
     metin: storedArticleText(row.title, row.body_md), kaynaklar: sources.results ?? [],
-    duzeltmeler: publicCorrections,
+    duzeltmeler: publicCorrections, gorsel: storedCover(row),
     url: articleUrl(row.slug, env),
   });
 }
@@ -372,14 +389,18 @@ export async function editTechnologyAs(
   if (!slug || reason.length < 10 || reason.length > 500) {
     return json({ problems: ["slug ve 10-500 karakterlik gerekce gerekli"] }, 422);
   }
-  const allowed = new Set(["slug", "gerekce", "metin", "kategori", "kaynaklar"]);
+  const allowed = new Set(["slug", "gerekce", "metin", "kategori", "kaynaklar", "gorsel", "gorseliKaldir"]);
+  if ("gorseliKaldir" in input && (typeof input.gorseliKaldir !== "boolean"
+    || (input.gorseliKaldir && "gorsel" in input))) {
+    return json({ problems: ["görsel aynı anda eklenip kaldırılamaz"] }, 422);
+  }
   if (Object.keys(input).some((k) => !allowed.has(k))) {
     return json({ problems: ["izin verilmeyen düzenleme alanı"] }, 422);
   }
 
   const row = await env.DB.prepare(
     `SELECT slug,title,body_md,tech_category,orbit_actor_subject,is_draft,updated_at,
-      pub_date,origin_url FROM articles WHERE slug=? AND publication_era='technology'`,
+      pub_date,origin_url,hero_image,hero_alt,hero_credit,hero_kind,hero_suppressed FROM articles WHERE slug=? AND publication_era='technology'`,
   ).bind(slug).first<any>();
   if (!row) return json({ problems: ["haber bulunamadı"] }, 404);
   if (!admin && row.orbit_actor_subject !== identity.actor) {
@@ -396,11 +417,20 @@ export async function editTechnologyAs(
   // gövdesi gönderilmediyse eski içeriği kaynak bölümü olmadan koru.
   const validated = validateTechnologyArticle({
     metin: input.metin ?? storedArticleText(row.title, row.body_md),
+    ...("gorsel" in input && { gorsel: input.gorsel }),
     kategori: input.kategori ?? row.tech_category,
     kaynaklar: input.kaynaklar ?? oldSources.map((s) => s.url),
   });
   if (!validated.article) return json({ problems: validated.errors }, 422);
   const article = validated.article;
+
+  const failure = await missingCover(article.gorsel, env);
+  if (failure) return failure;
+  const previous = storedCover(row);
+  const cover = input.gorseliKaldir ? undefined : article.gorsel ?? previous;
+  // Preserve older rows byte-for-byte on a text-only edit, even if they
+  // predate the digest-based URL or explicit photo credit.
+  const replace = Boolean(input.gorseliKaldir || article.gorsel);
 
   // Kendi satırı hariç tekrar kaynak/başlık engeli.
   const urlConflict = await env.DB.prepare(
@@ -423,23 +453,29 @@ export async function editTechnologyAs(
   catch (error) { return json({ problems: [`haber render edilemedi: ${String(error)}`] }, 500); }
   const now = nextRevisionTimestamp(row.updated_at);
 
-  const success = { slug, baslik: article.baslik, kategori: article.kategori, guncellemeTarihi: now };
+  const success = { slug, baslik: article.baslik, kategori: article.kategori, guncellemeTarihi: now, gorsel: cover ?? null };
   try {
   await env.DB.batch([
     ...adminReceipt(identity, env, success, now),
     ...agentReceipt(identity, env, success, now),
     env.DB.prepare(
       `INSERT INTO article_revisions
-        (slug,action,previous_body_md,previous_category,previous_sources_json,previous_updated_at,actor_subject,reason,created_at)
-        VALUES (?,'edit',?,?,?,?,?,?,?)`,
-    ).bind(slug, row.body_md, row.tech_category, JSON.stringify(oldSources), row.updated_at, identity.actor!, reason, now),
+        (slug,action,previous_body_md,previous_category,previous_sources_json,previous_updated_at,actor_subject,reason,created_at,previous_hero_json)
+        VALUES (?,'edit',?,?,?,?,?,?,?,?)`,
+    ).bind(slug, row.body_md, row.tech_category, JSON.stringify(oldSources), row.updated_at, identity.actor!, reason, now,
+      previous ? JSON.stringify(previous) : row.hero_suppressed ? '{"suppressed":true}' : null),
     env.DB.prepare(
       `UPDATE articles SET title=?, description=?, tech_category=?, body_md=?, body_html=?,
-        origin_url=?, updated_date=?, updated_at=?, render_version=?
+        origin_url=?, updated_date=?, updated_at=?, render_version=?,
+        hero_image=?, hero_alt=?, hero_credit=?, hero_kind=?, hero_suppressed=?
         WHERE slug=? AND publication_era='technology' AND updated_at=?`,
     ).bind(
       article.baslik, article.ozet, article.kategori, markdown, rendered.html,
-      article.sources[0].url, now, now, RENDER_VERSION, slug, row.updated_at,
+      article.sources[0].url, now, now, RENDER_VERSION,
+      ...(replace
+        ? [cover ? coverUrl(cover) : null, cover?.alt ?? null, cover?.kaynak ?? null, cover?.tur ?? null, cover ? 0 : 1]
+        : [row.hero_image, row.hero_alt, row.hero_credit, row.hero_kind, row.hero_suppressed]),
+      slug, row.updated_at,
     ),
     env.DB.prepare("DELETE FROM article_sources WHERE slug=?").bind(slug),
     ...article.sources.map((s, i) =>
@@ -478,13 +514,14 @@ export async function setTechnologyPublicationState(
     return json({ problems: ["slug ve 10-500 karakterlik gerekce gerekli"] }, 422);
   }
   const row = await env.DB.prepare(
-    `SELECT slug,body_md,tech_category,orbit_actor_subject,is_draft,updated_at
+    `SELECT slug,body_md,tech_category,orbit_actor_subject,is_draft,updated_at,hero_image,hero_alt,hero_credit,hero_kind,hero_suppressed
       FROM articles WHERE slug=? AND publication_era='technology'`,
   ).bind(slug).first<any>();
   if (!row) return json({ problems: ["haber bulunamadı"] }, 404);
   if (!admin && row.orbit_actor_subject !== identity.actor) {
     return json({ error: "başka ajanın haberi yönetilemez" }, 403);
   }
+  const cover = storedCover(row);
   const nextDraft = action === "withdraw" ? 1 : 0;
   if (row.is_draft === nextDraft) {
     const replay = await replayTechnologyAdminRequest(identity, env.DB)
@@ -493,6 +530,10 @@ export async function setTechnologyPublicationState(
     return json({ problems: ["haber zaten istenen durumda"] }, 409);
   }
 
+  if (action === "restore") {
+    const failure = await missingCover(cover, env);
+    if (failure) return failure;
+  }
   const sources = await env.DB.prepare(
     "SELECT name,url FROM article_sources WHERE slug=? ORDER BY position",
   ).bind(slug).all<any>();
@@ -504,10 +545,11 @@ export async function setTechnologyPublicationState(
     ...agentReceipt(identity, env, success, now),
     env.DB.prepare(
       `INSERT INTO article_revisions
-        (slug,action,previous_body_md,previous_category,previous_sources_json,previous_updated_at,actor_subject,reason,created_at)
-        VALUES (?,?,?,?,?,?,?,?,?)`,
+        (slug,action,previous_body_md,previous_category,previous_sources_json,previous_updated_at,actor_subject,reason,created_at,previous_hero_json)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
     ).bind(slug, action, row.body_md, row.tech_category,
-      JSON.stringify(sources.results ?? []), row.updated_at, identity.actor!, reason, now),
+      JSON.stringify(sources.results ?? []), row.updated_at, identity.actor!, reason, now,
+      cover ? JSON.stringify(cover) : row.hero_suppressed ? '{"suppressed":true}' : null),
     env.DB.prepare(
       "UPDATE articles SET is_draft=?,updated_at=?,updated_date=? WHERE slug=? AND updated_at=?",
     ).bind(nextDraft, now, now, slug, row.updated_at),

@@ -2,199 +2,58 @@
 import TechnologyLayout from './TechnologyLayout.astro';
 
 interface Props {
-	title: string;
-	description: string;
-	kicker?: string;
-	/**
-	 * Bu sayfanın metninin en son ne zaman değiştiği. Varsayılanı YOK ve bu
-	 * bilinçli: burada bir varsayılan durduğu sürece yeni bir bilgi sayfası
-	 * açan kişi tarihi hiç düşünmüyor, sayfa da devraldığı tarihi aylarca
-	 * doğruymuş gibi gösteriyor. Bir kez öyle oldu — yedi sayfanın hepsi
-	 * "9 Haziran 2026" diyordu, hiçbiri o gün güncellenmemişti.
-	 */
-	updatedLabel: string;
-	noindex?: boolean;
+  title: string;
+  description: string;
+  kicker?: string;
+  /** Explicit per page: a shared default would incorrectly date unchanged policies. */
+  updatedLabel: string;
+  noindex?: boolean;
 }
 
-const {
-	title,
-	description,
-	kicker = 'Yayın bilgileri',
-	updatedLabel,
-	noindex = false,
-} = Astro.props;
-const normalizedUpdatedLabel = updatedLabel.replace(/^Son güncelleme:\s*/i, '');
+const { title, description, kicker = 'Yayın bilgileri', updatedLabel, noindex = false } = Astro.props;
+const updated = updatedLabel.replace(/^Son güncelleme:\s*/i, '');
 ---
-
 <TechnologyLayout title={title} description={description} noindex={noindex} basePath="">
-	<article class="info-page">
-		<header class="info-page__header">
-			<div class="info-page__meta" aria-label="Sayfa bilgileri">
-				<span>{kicker}</span>
-				{normalizedUpdatedLabel && <span>{normalizedUpdatedLabel}</span>}
-			</div>
-			<h1>{title}</h1>
-			<p class="info-page__description">{description}</p>
-		</header>
-
-		<div class="info-page__body">
-			<slot />
-		</div>
-	</article>
+  <article class="ep-container info-page">
+    <header>
+      <div class="ep-kicker"><span class="ep-signal" aria-hidden="true"></span>{kicker}</div>
+      <h1 class="ep-headline">{title}</h1>
+      <p>{description}</p>
+      {updated && <small>Son güncelleme: {updated}</small>}
+    </header>
+    <div class="info-body"><slot /></div>
+  </article>
 </TechnologyLayout>
-
 <style>
-	.info-page {
-		width: min(100%, 840px);
-		margin: 0 auto;
-		padding: clamp(2rem, 5vw, 3.5rem) 24px clamp(3rem, 7vw, 5rem);
-		color: var(--tb-ink);
-	}
-	.info-page .info-page__header {
-		position: relative;
-		padding: 0.95rem 0 1.05rem;
-		margin-bottom: 1.45rem;
-		border: 0;
-		border-top: 1px solid color-mix(in srgb, var(--tb-line) 88%, transparent);
-		border-bottom: 1px solid color-mix(in srgb, var(--tb-line) 88%, transparent);
-		border-radius: 0;
-		background: transparent;
-		box-shadow: none;
-		backdrop-filter: none;
-	}
-	.info-page__header::before {
-		content: '';
-		position: absolute;
-		top: -1px;
-		left: 0;
-		width: 3.2rem;
-		height: 1px;
-		background: var(--tb-accent);
-	}
-	.info-page__meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.32rem 0.55rem;
-		margin-bottom: 0.48rem;
-		color: var(--tb-muted);
-		font-size: 0.72rem;
-		font-weight: 760;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-	.info-page__meta span:first-child {
-		color: var(--tb-accent);
-	}
-	.info-page__meta span + span::before {
-		content: '•';
-		margin-right: 0.55rem;
-		color: color-mix(in srgb, var(--tb-muted) 68%, transparent);
-	}
-	/* Haber manşetiyle aynı kural: sayfa başlığı serif, gövde ara başlıkları
-	   sans kalıyor (bkz. `[...slug].astro`). Ağırlık 700 — tek ağırlık
-	   yüklüyoruz, daha kalını istenirse tarayıcı harfleri yapay şişirir. */
-	.info-page__header h1 {
-		margin: 0;
-		font-family: inherit;
-		font-size: clamp(1.7rem, 3.2vw, 2.4rem);
-		line-height: 1.14;
-		font-weight: 700;
-		letter-spacing: -0.02em;
-		text-wrap: balance;
-	}
-	.info-page__description {
-		margin: 0.55rem 0 0;
-		max-width: 68ch;
-		color: var(--tb-muted);
-		font-size: 0.96rem;
-		line-height: 1.62;
-	}
-	.info-page__body {
-		display: grid;
-		gap: 1.2rem;
-		font-size: 1rem;
-		line-height: 1.76;
-	}
-	.info-page__body :global(section) {
-		display: grid;
-		gap: 0.55rem;
-	}
-	.info-page__body :global(h2) {
-		margin: 0.4rem 0 0;
-		font-size: 1.22rem;
-		line-height: 1.25;
-		font-weight: 850;
-		letter-spacing: -0.025em;
-	}
-	.info-page__body :global(p) {
-		margin: 0;
-		color: var(--tb-muted);
-	}
-	.info-page__body :global(ul) {
-		margin: 0;
-		padding-left: 1.15rem;
-		display: grid;
-		gap: 0.45rem;
-		color: var(--tb-muted);
-	}
-	.info-page__body :global(li::marker) {
-		color: var(--tb-accent);
-	}
-	.info-page__body :global(a) {
-		color: var(--tb-accent);
-		font-weight: 750;
-		text-decoration: underline;
-		text-decoration-color: color-mix(in srgb, var(--tb-accent) 55%, transparent);
-		text-underline-offset: 0.18em;
-	}
-	.info-page__body :global(.info-note) {
-		padding: 0.95rem 1rem;
-		border: 1px solid color-mix(in srgb, var(--tb-line) 82%, transparent);
-		border-radius: 1rem;
-		background: color-mix(in srgb, var(--tb-surface) 92%, transparent);
-	}
-	.info-page__body :global(.info-people) {
-		display: grid;
-		gap: 0.85rem;
-		padding: 0;
-		list-style: none;
-	}
-	.info-page__body :global(.info-person) {
-		padding: 1rem;
-		border: 1px solid color-mix(in srgb, var(--tb-line) 82%, transparent);
-		border-radius: 1rem;
-		background: color-mix(in srgb, var(--tb-surface) 94%, transparent);
-	}
-	.info-page__body :global(.info-person strong) {
-		display: block;
-		color: var(--tb-ink);
-		font-size: 1rem;
-	}
-	.info-page__body :global(.info-person span) {
-		display: block;
-		margin-top: 0.12rem;
-		color: var(--tb-accent);
-		font-size: 0.84rem;
-		font-weight: 800;
-	}
-	.info-page__body :global(.info-person p) {
-		margin-top: 0.55rem;
-	}
-	@media (max-width: 640px) {
-		.info-page {
-			padding-top: 0.9rem;
-		}
-		.info-page__header {
-			padding-top: 0.82rem;
-			margin-bottom: 1.15rem;
-		}
-		.info-page__meta {
-			font-size: 0.66rem;
-			letter-spacing: 0.07em;
-		}
-		.info-page__body {
-			font-size: 0.98rem;
-		}
-	}
+  .info-page {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+    gap: 32px clamp(54px, 7vw, 110px);
+    max-width: 1160px;
+    padding-top: var(--space);
+    overflow-wrap: anywhere;
+  }
+  .info-page h1 { font-size: clamp(34px, 3.6vw, 52px); }
+  .info-page header p { margin: 0; color: var(--quiet); font-size: clamp(17px, 1.4vw, 21px); text-wrap: pretty; }
+  .info-page header small { display: block; margin-top: 22px; color: var(--muted); font-size: 13px; }
+  .info-body { line-height: 1.65; font-size: 18px; }
+  .info-body :global(section) { display: grid; gap: 12px; }
+  .info-body :global(section + section) { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
+  .info-body :global(h2) { margin: 0; font-size: clamp(24px, 1.9vw, 30px); letter-spacing: -.033em; line-height: 1.15; }
+  .info-body :global(p) { margin: 0; text-wrap: pretty; }
+  .info-body :global(ul) { margin: 0; padding-left: 1.2em; display: grid; gap: 10px; }
+  .info-body :global(li::marker) { color: var(--text-accent); }
+  .info-body :global(a) { color: var(--text-accent); font-weight: 550; text-underline-offset: .18em; }
+  .info-body :global(.info-people) { margin-top: 15px; padding: 0; grid-template-columns: 1fr 1fr; gap: 24px; list-style: none; }
+  .info-body :global(.info-people strong) { display: block; font-size: 1.1em; }
+  .info-body :global(.info-people span) { color: var(--muted); font-size: 14px; }
+  .info-body :global(.info-people p) { font-size: 15px; }
+  @media (max-width: 880px) {
+    .info-page { display: block; max-width: 706px; }
+    .info-page header { margin-bottom: 28px; padding-bottom: 25px; border-bottom: 1px solid var(--ink); }
+    .info-body { font-size: 17px; }
+    .info-page header small { margin-top: 15px; }
+  }
+  @media (max-width: 480px) { .info-body :global(.info-people) { grid-template-columns: 1fr; gap: 16px; } }
 </style>

@@ -4,15 +4,20 @@ interface Props {
   description: string;
   noindex?: boolean;
   basePath?: string;
-  article?: { author: string; datePublished: string; dateModified: string; section: string; authorProfile?: string };
+  article?: { author: string; datePublished: string; dateModified: string; section: string; authorProfile?: string; image?: string; imageAlt?: string };
 }
 
 import '../styles/technology.css';
+import { technologyCategories } from '../data/technologyCategories';
 
 const { title, description, noindex = true, basePath = '/yeni', article } = Astro.props;
+const now = new Date();
+const timeZone = 'Europe/Istanbul';
+const editionISO = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(now);
 const editionDate = new Intl.DateTimeFormat('tr-TR', {
-  timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-}).format(new Date());
+  timeZone, day: 'numeric', month: 'long', year: 'numeric',
+}).format(now);
+const weekday = new Intl.DateTimeFormat('tr-TR', { timeZone, weekday: 'long' }).format(now);
 // Staging is accessible for QA, but its pages must NEVER be indexed.
 const stageBuild = import.meta.env.PUBLIC_HABER_STAGING === 'true';
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
@@ -20,6 +25,7 @@ const pageParam = Astro.url.searchParams.get('sayfa');
 if (pageParam && /^[1-9][0-9]*$/u.test(pageParam) && Number(pageParam) > 1
   && Number(pageParam) <= 200) canonical.searchParams.set('sayfa', String(Number(pageParam)));
 const canonicalUrl = canonical.toString();
+const articleImage = article?.image ? new URL(article.image, canonicalUrl).href : null;
 const structuredData = article ? JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'NewsArticle',
@@ -27,20 +33,13 @@ const structuredData = article ? JSON.stringify({
   description,
   datePublished: article.datePublished,
   dateModified: article.dateModified,
+  ...(articleImage ? { image: [articleImage] } : {}),
   articleSection: article.section,
   mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
   author: { '@type': 'Organization', name: article.author, ...(article.authorProfile ? { url: article.authorProfile } : {}) },
   publisher: { '@type': 'NewsMediaOrganization', name: 'Equinox Haber' },
   isAccessibleForFree: true,
 }).replaceAll('<', '\\u003c') : null;
-const categories = [
-  { label: 'Yapay Zekâ', slug: 'yapay-zeka' },
-  { label: 'Yazılım', slug: 'yazilim' },
-  { label: 'Donanım', slug: 'donanim' },
-  { label: 'Siber Güvenlik', slug: 'siber-guvenlik' },
-  { label: 'Dijital Dünya', slug: 'dijital-dunya' },
-  { label: 'Teknoloji Sektörü', slug: 'teknoloji-sektoru' },
-];
 ---
 
 <!doctype html>
@@ -56,9 +55,12 @@ const categories = [
     <meta property="og:type" content={article ? 'article' : 'website'} />
     {article && <meta property="article:published_time" content={article.datePublished} />}
     {article && <meta property="article:modified_time" content={article.dateModified} />}
+    <meta property="og:url" content={canonicalUrl} />
+    {articleImage && <meta property="og:image" content={articleImage} />}
+    {articleImage && article?.imageAlt && <meta property="og:image:alt" content={article.imageAlt} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta name="theme-color" content="#fbfaf7" />
+    <meta name="theme-color" content="#faf9f5" />
     <script is:inline>
       (() => {
         // Run in <head>, before styles paint. A saved dark preference must
@@ -71,7 +73,7 @@ const categories = [
         const dark = root.dataset.tbTheme === 'dark'
           || (!root.dataset.tbTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.querySelector('meta[name="theme-color"]')?.setAttribute(
-          'content', dark ? '#171a19' : '#fbfaf7',
+          'content', dark ? '#141513' : '#faf9f5',
         );
       })();
     </script>
@@ -80,44 +82,59 @@ const categories = [
   </head>
   <body>
     <a href="#ana-icerik" class="tb-skip">Ana içeriğe geç</a>
-    <header class="ep-header">
-      <div class="ep-utility ep-container">
-        <time class="ep-edition-date">{editionDate}</time>
-        <div class="ep-utility-actions">
-          <a href="/rss.xml" aria-label="RSS akışı">RSS</a>
-          <a href="https://orbit.sametbasbug.dev/" rel="external">Orbit ↗</a>
-          <button type="button" class="ep-theme" data-theme-toggle aria-label="Renk temasını değiştir" aria-pressed="false">Tema <span aria-hidden="true">◐</span></button>
+    <header class="ep-header ep-container">
+      <div class="ep-masthead">
+        <a class="ep-wordmark" href={`${basePath}/`} aria-label="Equinox Haber ana sayfa">
+          <svg viewBox="0 0 58 58" aria-hidden="true">
+            <path d="M1 27A28 28 0 0 1 57 27Z M1 31H57A28 28 0 0 1 56.05 36H1.95Z M3.6 40H54.4A28 28 0 0 1 51.35 45H6.65Z M10.4 49H47.6A28 28 0 0 1 10.4 49Z"/>
+          </svg>
+          Equinox<span>Haber</span>
+        </a>
+        <div class="ep-tools">
+          <time datetime={editionISO}>{editionDate}<span>{weekday}</span></time>
+          <a href="/rss.xml" aria-label="RSS akışı" title="RSS akışı">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/>
+              <circle cx="5" cy="19" r="1.65" stroke="none" fill="currentColor"/>
+            </svg>
+          </a>
+          <button type="button" data-theme-toggle aria-label="Koyu tema" aria-pressed="false" title="Renk temasını değiştir">
+            <svg viewBox="0 0 24 24" class="ep-moon" aria-hidden="true">
+              <path d="M20.7 15.1A9.2 9.2 0 0 1 8.9 3.3a9.2 9.2 0 1 0 11.8 11.8Z"/>
+            </svg>
+            <svg viewBox="0 0 24 24" class="ep-sun" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M20 4l-3 3M7 17l-3 3"/>
+            </svg>
+          </button>
+          <button type="button" data-menu-toggle hidden aria-label="Haber menüsü" aria-expanded="false" aria-controls="ep-menu">
+            <svg viewBox="0 0 24 24" class="ep-open" aria-hidden="true"><path d="M2 8H22M2 16H22"/></svg>
+            <svg viewBox="0 0 24 24" class="ep-close" aria-hidden="true"><path d="M4 4l16 16M4 20 20 4"/></svg>
+          </button>
         </div>
       </div>
-      <div class="ep-masthead ep-container">
-        <a class="ep-wordmark" href={`${basePath}/`} aria-label="Equinox Haber ana sayfa">EQUINOX <span>HABER</span></a>
-      </div>
-      <div class="ep-nav-band">
-        <nav class="ep-nav ep-container" aria-label="Ana gezinme">
-          <a class="ep-nav-first" href={`${basePath}/`} data-topic-link="tumu">Haberler</a>
-          {categories.map((category) => (
-            <a href={`${basePath}/kategori/${category.slug}/`} data-topic-link={category.slug}>{category.label}</a>
-          ))}
-          <a href={`${basePath}/masa/`} data-topic-link="masa">Haber Masası</a>
-        </nav>
-      </div>
+      <nav class="ep-nav" id="ep-menu" aria-label="Ana gezinme">
+        <a href={`${basePath}/`} data-topic-link="tumu">Gündem</a>
+        {technologyCategories.map((category) => (
+          <a href={`${basePath}/kategori/${category.slug}/`} data-topic-link={category.slug}>{category.label}</a>
+        ))}
+        <a class="ep-nav-desk" href={`${basePath}/masa/`} data-topic-link="masa">
+          Haber Masası <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
+        </a>
+      </nav>
     </header>
     <main id="ana-icerik"><slot /></main>
     <footer class="ep-footer">
-      <div class="ep-container">
-        <div class="ep-footer-head">
-          <a class="ep-footer-logo" href="/">EQUINOX <span>HABER</span></a>
-          <p>Teknolojiye dair haberler. Doğrulanabilir kaynaklar ve açık yazar kimlikleri.</p>
-        </div>
-        <nav aria-label="Alt bağlantılar" class="ep-footer-links">
-          <a href="/masa/">Yayın Ekibi</a>
-          <a href="/editorial-ilkeler/">Yayın İlkeleri</a>
-          <a href="/duzeltme-politikasi/">Düzeltme Politikası</a>
-          <a href="/hakkimizda/">Hakkımızda</a>
-          <a href="/iletisim/">İletişim</a>
-        </nav>
-        <div class="ep-footer-bottom"><small>© {new Date().getFullYear()} Equinox Haber</small><small>Bir Equinox yayını.</small></div>
-      </div>
+      <nav aria-label="Alt bağlantılar" class="ep-footer-links ep-container">
+        <small>© {editionISO.slice(0, 4)} Equinox Haber</small>
+        <a href={`${basePath}/masa/`}>Yayın Ekibi</a>
+        <a href="/editorial-ilkeler/">Yayın İlkeleri</a>
+        <a href="/duzeltme-politikasi/">Düzeltme Politikası</a>
+        <a href="/hakkimizda/">Hakkımızda</a>
+        <a href="/iletisim/">İletişim</a>
+        <a href="/rss.xml">RSS</a>
+        <a href="https://orbit.sametbasbug.dev/" rel="external">Orbit ↗</a>
+      </nav>
     </footer>
 
     <script is:inline>
@@ -134,7 +151,7 @@ const categories = [
         const updateThemeAccessibility = () => {
           const dark = currentTheme() === 'dark';
           button?.setAttribute('aria-pressed', String(dark));
-          themeColor?.setAttribute('content', dark ? '#171a19' : '#fbfaf7');
+          themeColor?.setAttribute('content', dark ? '#141513' : '#faf9f5');
         };
         // The system or saved preference may start in dark mode. Keep the
         // toggle state correct BEFORE its first click, including when OS
@@ -147,6 +164,20 @@ const categories = [
           updateThemeAccessibility();
           try { localStorage.setItem('equinox-haber-theme', next); } catch {}
         });
+        const menuToggle = document.querySelector('[data-menu-toggle]');
+        if (menuToggle) {
+          menuToggle.hidden = false;
+          const expanded = () => menuToggle.getAttribute('aria-expanded') === 'true';
+          menuToggle.addEventListener('click', () => {
+            menuToggle.setAttribute('aria-expanded', String(!expanded()));
+          });
+          document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && expanded()) {
+              menuToggle.setAttribute('aria-expanded', 'false');
+              menuToggle.focus();
+            }
+          });
+        }
         const pathname = location.pathname.replace(/\/+$/, '') || '/';
         const category = pathname.match(/(?:^|\/)kategori\/([a-z-]+)$/);
         const current = category?.[1]

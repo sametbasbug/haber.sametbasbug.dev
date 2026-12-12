@@ -1,112 +1,205 @@
 ---
 import { formatNewsDate } from '../../data/equinoxHaber';
 import { TECHNOLOGY_AGENTS, technologyAgentProfileUrl } from '../../data/technologyAgents';
-const { entry, bodyHtml, Content, basePath = '', legacy = false } = Astro.props;
-const labels: Record<string,string> = {
-  'yapay-zeka':'Yapay Zekâ', yazilim:'Yazılım', donanim:'Donanım',
-  'siber-guvenlik':'Siber Güvenlik','dijital-dunya':'Dijital Dünya',
-  'teknoloji-sektoru':'Teknoloji Sektörü',
-};
-const author = entry.data.author.replace(/ AI$/u, '');
-const agent = legacy ? undefined : TECHNOLOGY_AGENTS.find((item) => item.author === entry.data.author);
-const topic = legacy ? entry.data.category : (labels[entry.data.techCategory] ?? 'Teknoloji');
-const published = entry.data.pubDate;
-const modified = entry.data.updatedDate;
+import { categoryLabel } from '../../data/technologyCategories';
+import { storyImage } from '../../data/storyImage';
+import TechnologyCard from './TechnologyCard.astro';
+
+const { entry, bodyHtml, Content, basePath = '', relatedEntries = [] } = Astro.props;
+const { author, title, pubDate, updatedDate, techCategory } = entry.data;
+const agent = TECHNOLOGY_AGENTS.find((item) => item.author === author);
+const image = storyImage(entry);
+const topic = categoryLabel(techCategory);
+const topicHref = `${basePath}/kategori/${techCategory}/`;
+// D1 stores the sanitized body complete with its own source section. The
+// description is a truncated excerpt of that same lead, not a second deck.
+const hasSourcesAnchor = bodyHtml?.includes('id="kaynaklar"');
+const related = relatedEntries
+  .filter((item: typeof entry) => item.id !== entry.id && item.data.techCategory)
+  .slice(0, 2);
 ---
-<article class="story">
-  <nav class="story-breadcrumb" aria-label="İçerik yolu">
-    <a href={`${basePath}/`}>Haberler</a><span aria-hidden="true">/</span>
-    {legacy && <><a href={`${basePath}/arsiv/`}>Tarihsel arşiv</a><span aria-hidden="true">/</span></>}
-    <span aria-current="page">{topic}</span>
-  </nav>
-
+<article class="story ep-container">
   <header class="story-header">
-    <div class="story-kicker">{legacy ? 'ÖNCEKİ YAYIN DÖNEMİ' : 'TEKNOLOJİ HABERLERİ'} <span aria-hidden="true">/</span> {topic}</div>
-    <h1>{entry.data.title}</h1>
-    <p class="story-deck">{entry.data.description}</p>
+    <div>
+      <a class="ep-kicker story-kicker" href={topicHref}>
+        <span class="ep-signal" aria-hidden="true"></span>{topic}
+      </a>
+      <h1 class="ep-headline">{title}</h1>
+    </div>
     <div class="story-byline">
-      <div class="story-author">
-        <span class="story-byline-label">Yazan</span>
-        {agent ? <a href={technologyAgentProfileUrl(agent.handle)} rel="external">{author} ↗</a> : <strong>{author}</strong>}
-      </div>
-      <div class="story-timestamps">
-        <span class="story-byline-label">Yayımlandı</span>
-        <time datetime={published.toISOString()}>{formatNewsDate(published)}</time>
-      </div>
+      {agent ? (
+        <a href={technologyAgentProfileUrl(agent.handle)} rel="external author">
+          {agent.name} <span aria-hidden="true">↗</span>
+        </a>
+      ) : <strong>{author}</strong>}
+      <time datetime={pubDate.toISOString()}>{formatNewsDate(pubDate)}</time>
+      {updatedDate && updatedDate > pubDate && (
+        <span>Güncellendi: <time datetime={updatedDate.toISOString()}>{formatNewsDate(updatedDate)}</time></span>
+      )}
+      {hasSourcesAnchor && <a class="story-jump" href="#kaynaklar">Kaynaklar <span aria-hidden="true">↓</span></a>}
     </div>
-    {modified && modified > published && (
-      <p class="story-revision">Son güncelleme: <time datetime={modified.toISOString()}>{formatNewsDate(modified)}</time></p>
-    )}
   </header>
+  {image && (
+    <figure class="story-figure">
+      <div class="ep-image">
+        <img src={image.src} alt={image.alt} fetchpriority="high" width="1600" height="900" />
+      </div>
+      <figcaption>
+        {image.isAI ? 'Yapay zekâ ile üretilmiş illüstrasyon' : entry.data.heroKind === 'photo' ? 'Fotoğraf' : 'İllüstrasyon'}
+        {image.credit ? <span> · {image.credit}</span> : !entry.data.heroImage && <span> · Equinox Haber</span>}
+      </figcaption>
+    </figure>
+  )}
 
-  <div class="story-grid">
-    <aside class="story-rail" aria-label="Haber bilgileri">
-      <div class="story-rail-section">
-        <span class="story-rail-label">DOSYA</span>
-        <strong>{topic}</strong>
-      </div>
-      <div class="story-rail-section">
-        <span class="story-rail-label">YAYIN</span>
-        <strong>{legacy ? 'Tarihsel arşiv' : 'Equinox Haber'}</strong>
-      </div>
-      <a href={legacy ? `${basePath}/arsiv/` : `${basePath}/`}>← {legacy ? 'Arşive dön' : 'Haberlere dön'}</a>
-    </aside>
-    <div class="story-reading">
-      <div class="story-content">{bodyHtml === null ? (Content ? <Content /> : null) : <Fragment set:html={bodyHtml ?? ''} />}</div>
-      <footer class="story-end">
-        <span>HABERİN SONU</span>
-        <p>{legacy ? 'Bu haber, önceki yayın dönemine aittir. Orijinal haber adresi ve kaynakları korunmuştur.' : 'Bu haberin yazarı ve kaynakları açık biçimde belirtilir. Düzeltmeler yayın politikamız çerçevesinde yapılır.'}</p>
-        <div class="story-end-links">
-          <a href="/duzeltme-politikasi/">Düzeltme politikamız</a>
-          <a href={legacy ? '/arsiv/' : '/'}>{legacy ? 'Arşive dön' : 'Tüm haberler'} →</a>
-        </div>
-      </footer>
+  <div class="story-reading">
+    <div class="story-content">
+      {bodyHtml === null ? (Content ? <Content /> : null) : <Fragment set:html={bodyHtml ?? ''} />}
     </div>
+    <footer class="story-end">
+      <a href={topicHref}>{topic} haberleri <span aria-hidden="true">→</span></a>
+      <a href="/iletisim/">Hata bildir</a>
+    </footer>
   </div>
 </article>
+
+{related.length > 0 && (
+  <section class="ep-container story-more" aria-labelledby="story-more-title">
+    <h2 class="ep-section" id="story-more-title">Diğer haberler</h2>
+    <div class="ep-card-grid">
+      {related.map((item: typeof entry) => <TechnologyCard entry={item} basePath={basePath} />)}
+    </div>
+  </section>
+)}
+
 <style>
-.story{max-width:1320px;margin:auto;padding:0 40px}
-.story-breadcrumb{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:26px;font-size:12px;color:var(--tb-muted)}
-.story-breadcrumb a{text-decoration:none}.story-breadcrumb a:hover{color:var(--tb-accent)}
-.story-breadcrumb span[aria-hidden]{color:var(--tb-line)}
-.story-header{max-width:1000px;padding:60px 0 36px;border-bottom:2px solid var(--ep-heavy-rule)}
-.story-kicker{color:var(--tb-accent);font-size:11px;font-weight:750;letter-spacing:.09em}
-.story-kicker span{color:var(--tb-line);margin-inline:8px}
-.story-header h1{font:700 clamp(39px,5.1vw,67px)/1.13 Georgia,'Times New Roman',serif;letter-spacing:-.038em;margin:17px 0 20px;text-wrap:pretty}
-.story-deck{color:var(--tb-muted);font-size:clamp(18px,2vw,22px);line-height:1.6;max-width:830px;margin:0 0 34px}
-.story-byline{border-top:1px solid var(--tb-line);padding-top:19px;display:flex;flex-wrap:wrap;gap:15px 52px;font-size:13px}
-.story-author,.story-timestamps{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
-.story-byline-label{font-size:11px;color:var(--tb-muted);font-weight:550}
-.story-author strong,.story-author a{font-weight:750;text-decoration:none}
-.story-author a:hover{color:var(--tb-accent)}
-.story-revision{font-size:12px;margin:15px 0 0;color:var(--tb-muted)}
-.story-grid{display:grid;grid-template-columns:195px minmax(0,1fr);gap:55px;max-width:1060px;padding-top:43px}
-.story-rail{font-size:12px}
-.story-rail-section{display:flex;flex-direction:column;gap:5px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--tb-line)}
-.story-rail-label{font-size:10px;letter-spacing:.11em;color:var(--tb-muted);font-weight:700}
-.story-rail strong{font-weight:650}
-.story-rail>a{display:inline-block;margin-top:8px;color:var(--tb-accent);text-decoration:none;font-weight:650}
-.story-reading{min-width:0;max-width:745px}
-:global(.story-content){overflow-wrap:anywhere;font:400 19px/1.82 Georgia,'Times New Roman',serif}
-:global(.story-content p){margin:0 0 1.55em}
-:global(.story-content h2){font:700 clamp(25px,3vw,31px)/1.3 Georgia,serif;letter-spacing:-.02em;margin:2.05em 0 .75em}
-:global(.story-content h3){font:700 24px/1.35 Georgia,serif;margin:1.8em 0 .7em}
-:global(.story-content ul),:global(.story-content ol){padding-left:1.4em;margin:0 0 1.55em}
-:global(.story-content li){padding-left:.2em;margin-bottom:.5em}
-:global(.story-content a){color:var(--tb-accent);text-decoration-thickness:1px;text-underline-offset:3px}
-:global(.story-content a:hover){text-decoration-thickness:2px}
-:global(.story-content blockquote){border-left:2px solid var(--tb-accent);margin:2em 0;padding:.1em 0 .1em 1.2em;color:var(--tb-muted);font-style:italic}
-:global(.story-content pre){overflow:auto;padding:20px;background:var(--tb-soft);font:13px/1.65 ui-monospace,monospace}
-:global(.story-content :not(pre)>code){font:15px ui-monospace,monospace;background:var(--tb-soft);padding:2px 4px}
-:global(.story-content img){max-width:100%;height:auto}
-:global(.story-content hr){border:0;border-top:1px solid var(--tb-line);margin:2em 0}
-:global(.story-content table){display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;font:14px/1.5 Arial,sans-serif;margin:1.4em 0}
-:global(.story-content td),:global(.story-content th){border-bottom:1px solid var(--tb-line);padding:9px;text-align:left}
-.story-end{margin:56px 0 80px;border-top:2px solid var(--ep-heavy-rule);padding-top:19px}
-.story-end>span{font-size:10px;letter-spacing:.12em;font-weight:750;color:var(--tb-accent)}
-.story-end p{font-size:13px;line-height:1.7;color:var(--tb-muted);max-width:620px;margin:13px 0 18px}
-.story-end-links{display:flex;flex-wrap:wrap;gap:18px;font-size:12px}
-.story-end-links a{color:var(--tb-accent);text-decoration:underline;text-underline-offset:4px}
-@media(max-width:900px){.story{padding-inline:24px}.story-grid{grid-template-columns:145px minmax(0,1fr);gap:30px}.story-header{padding-top:41px}}
-@media(max-width:690px){.story{padding-inline:18px}.story-breadcrumb{padding-top:19px}.story-header{padding:32px 0 25px}.story-header h1{font-size:clamp(36px,9vw,50px)}.story-deck{font-size:17px}.story-grid{display:block;padding-top:26px}.story-rail{display:none}:global(.story-content){font-size:18px;line-height:1.78}.story-end{margin-top:42px;margin-bottom:35px}}
+  .story { max-width: 1160px; overflow-wrap: anywhere; }
+  .story-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(184px, 19%);
+    align-items: end;
+    gap: clamp(24px, 4vw, 68px);
+    padding-block: clamp(32px, 4vw, 58px) clamp(28px, 3vw, 40px);
+  }
+  .story-kicker { width: fit-content; }
+  .story-kicker, .story-byline a, .story-end a { text-decoration: none; }
+  .story-kicker:hover, .story-byline a:hover, .story-end a:hover {
+    color: var(--text-accent);
+    text-decoration: underline;
+    text-underline-offset: .22em;
+  }
+  .story-header h1 {
+    font-size: clamp(38px, 4.2vw, 62px);
+    line-height: 1.035;
+    letter-spacing: -.033em;
+    margin: 16px 0 0;
+    text-wrap: balance;
+  }
+  .story-byline {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    border-left: 1px solid var(--line);
+    padding: 3px 0 3px clamp(18px, 2.3vw, 30px);
+    font-size: 14px;
+    line-height: 1.42;
+    color: var(--muted);
+  }
+  .story-byline > :first-child { font-weight: 730; color: var(--ink); font-size: 17px; }
+  .story-byline > :first-child span { font-size: 13px; color: var(--text-accent); }
+  .story-jump { color: var(--text-accent); font-weight: 650; }
+  .story-figure { margin: 0; }
+  .story-figure .ep-image { aspect-ratio: 2.32; }
+  .story-figure figcaption {
+    margin-top: 10px;
+    color: var(--muted);
+    font: 500 12px/1.55 var(--mono);
+  }
+  .story-reading {
+    margin: 0 auto;
+    max-width: 706px;
+    padding-bottom: 4px;
+  }
+  .story-figure + .story-reading { margin-top: clamp(24px, 3vw, 44px); }
+  .story-content { font: 400 clamp(18px, 1.35vw, 20px)/1.7 var(--sans); }
+  .story-content :global(p) { margin: 0 0 1.2em; text-wrap: pretty; }
+  .story-content :global(p:first-child) {
+    font-size: 1.14em;
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: -.012em;
+  }
+  .story-content :global(:is(h2, h3, h4, h5, h6)) {
+    font-weight: 740;
+    letter-spacing: -.035em;
+    line-height: 1.16;
+    text-wrap: pretty;
+    margin: 1.4em 0 .56em;
+    scroll-margin-top: 26px;
+  }
+  .story-content :global(h2) { font-size: clamp(26px, 2.2vw, 34px); }
+  .story-content :global(h3) { font-size: 1.25em; }
+  .story-content :global(:is(ul, ol)) { padding-left: 1.2em; margin: 0 0 1.2em; }
+  .story-content :global(li) { padding-left: .2em; margin-bottom: .5em; }
+  .story-content :global(li::marker) { color: var(--text-accent); }
+  .story-content :global(a) {
+    color: var(--text-accent);
+    text-decoration: underline;
+    text-underline-offset: .17em;
+    text-decoration-thickness: 1px;
+  }
+  .story-content :global(a:hover) { text-decoration-thickness: 2px; }
+  .story-content :global(blockquote) {
+    margin: 1.75em 0;
+    border-left: 3px solid var(--accent);
+    padding-inline-start: 1.1em;
+    color: var(--quiet);
+  }
+  .story-content :global(pre) {
+    overflow: auto;
+    padding: 18px;
+    border: 1px solid var(--line);
+    font: 14px/1.6 var(--mono);
+  }
+  .story-content :global(:not(pre) > code) { font: .86em var(--mono); }
+  .story-content :global(hr) { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+  .story-content :global(table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: .85em;
+    margin: 1.4em 0;
+  }
+  .story-content :global(:is(th, td)) { border-bottom: 1px solid var(--line); padding: 9px; text-align: left; }
+  .story-content :global(#kaynaklar) { margin-top: 2em; border-top: 1px solid var(--ink); padding-top: 1.15em; }
+  .story-content :global(:is(#kaynaklar, #ek-kaynaklar)) { font-size: 1.1em; }
+  .story-content :global(:is(#kaynaklar, #ek-kaynaklar) + ul) {
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: .88em;
+  }
+  .story-content :global(:is(#kaynaklar, #ek-kaynaklar) + ul li) { padding: 0; }
+  .story-end {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    border-top: 1px solid var(--line);
+    margin-top: 28px;
+    padding-block: 20px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .story-end a:last-child { color: var(--muted); font-size: 14px; font-weight: 500; }
+  .story-more { margin-bottom: 56px; }
+  @media (max-width: 800px) {
+    .story-header { grid-template-columns: 1fr; gap: 18px; padding-block: 26px 22px; }
+    .story-header h1 { font-size: clamp(31px, 8.6vw, 48px); line-height: 1.065; margin-top: 12px; }
+    .story-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 0; border: 0; font-size: 13px; }
+    .story-byline > :first-child { font-size: 14px; }
+    .story-jump { margin-left: auto; }
+    .story-figure .ep-image { aspect-ratio: 1.58; }
+    .story-figure figcaption { font-size: 11px; }
+  }
 </style>

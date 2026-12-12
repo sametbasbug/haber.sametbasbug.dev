@@ -22,6 +22,7 @@
  * yazılmadan önce donar.
  */
 
+import { publicCover } from "./technology-media.ts";
 import { validate } from "./accept.ts";
 import { tokenSetRatio } from "./fuzz.ts";
 import { authenticate, type AuthEnv, type Identity } from "./identity.ts";
@@ -683,6 +684,7 @@ export default {
      * sırasında iki ayrı şema oluşur. */
     const image = /^\/images\/generated\/(.+\.webp)$/u.exec(url.pathname);
     if (request.method === "GET" && image) {
+      if (image[1].startsWith("technology/")) return publicCover(env, image[1], request.headers.get("if-none-match"));
       const object = await env.HERO.get(image[1]);
       if (!object) return json({ error: "görsel bulunamadı" }, 404);
       return new Response(object.body, {

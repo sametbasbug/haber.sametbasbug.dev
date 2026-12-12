@@ -67,6 +67,9 @@ const GIRIS_YOLLARI = ['/giris/', '/cikis'];
 
 const TTL_SECONDS = 60;
 const STALE_SECONDS = 300;
+// The render format can change without an article or content_version update.
+// Keep HTML rendered by the former site out of the redesigned site's cache.
+const RENDER_CACHE_VERSION = 'visual-newsroom-1';
 
 const ordinaryRequest = async (
   context: Parameters<MiddlewareHandler>[0],
@@ -78,6 +81,10 @@ const ordinaryRequest = async (
 	const yol = yolAdi.replace(/^\/+|\/+$/g, '');
 	const hedef = BIRLESTIRILEN[yol];
 	if (hedef) return context.redirect(`/${hedef}/`, 301);
+
+	// Cover responses revalidate their publication state and ETag. They are
+	// not HTML and must not inherit the shared page-cache lifetime.
+	if (yolAdi.startsWith('/images/generated/technology/')) return next();
 
 	const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
 
@@ -195,6 +202,6 @@ async function contentVersion(): Promise<string> {
  * çıkmıyor; yalnız anahtar olarak kullanılıyor. */
 function versionedKey(request: Request, version: string): Request {
 	const url = new URL(request.url);
-	url.searchParams.set('__v', version);
+	url.searchParams.set('__v', RENDER_CACHE_VERSION + ':' + version);
 	return new Request(url.toString(), { method: 'GET', headers: request.headers });
 }
