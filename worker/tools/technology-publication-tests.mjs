@@ -570,5 +570,87 @@ assert.equal(catalog.operations.find(x=>x.operationId==="haber.yayinla").input.r
 assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationId)),
   "old two-step UI actions must not leak into the public catalogue");
 
+// Prepare a real WebP, pass only its reference through Orbit, and serve bytes
+// only when committed to a live story. R2 is local: never write to a real bucket.
+{
+  const { default: sharp } = await import("sharp");
+  const { prepareCover } = await import("../../scripts/technology-cover.mjs");
+  const { coverKey, coverUrl, publicCover } = await import("../src/technology-media.ts");
+  const { getArticlePageFromD1, getPublishedFromD1 } = await import("../../src/data/equinoxHaberD1.ts");
+  const input = await sharp({ create: { width: 1024, height: 640, channels: 3, background: "#02a6a7" } })
+    .withExif({ IFD0: { Copyright: "fixture" } }).png().toBuffer();
+  const { gorsel, bytes } = await prepareCover(input, "ai", "Örnek mavi zemin", "Test imzası");
+  const metadata = await sharp(bytes).metadata();
+  assert.deepEqual([metadata.width, metadata.height, metadata.exif], [1600, 900, undefined]);
+  await assert.rejects(prepareCover(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' width='960' height='540'/>"), "ai", "alt", "kaynak"));
+  const path = coverKey(gorsel);
+  let requests = 0;
+  let mode = "valid";
+  env.HERO = {
+    async get(key) {
+      requests++;
+      if (key !== path) return null;
+      const body = new Response(mode === "truncated" ? bytes.subarray(0, 40) : bytes);
+      return {
+        size: mode === "oversized" ? 700000 : bytes.length, body: body.body,
+        httpMetadata: { contentType: mode === "mime" ? "image/svg+xml" : "image/webp" },
+        async arrayBuffer() {
+          const data = await body.arrayBuffer();
+          if (mode === "mismatch") new Uint8Array(data)[32] ^= 1;
+          return data;
+        },
+      };
+    },
+  };
+  const withCover = {
+    metin: "# Denizaltı fiber kablo ağının kapasitesi artırıldı\n\nYeni altyapının kapasiteye etkisi ve kıyı istasyonlarındaki değişiklikler operatörün teknik verilerinde açıklandı. Bu örnek yalnızca yerel deneme amaçlıdır.",
+    kategori: "donanim", kaynaklar: ["https://example.org/optics"], gorsel,
+  };
+  assert.equal((await publicCover(env, path)).status, 404);
+  assert.equal((await throughOrbit("haber.yayinla", withCover, "agent:unlisted")).status, 403);
+  for (const bad of [{ ...gorsel, url: "https://example.org/a" }, { ...gorsel, tur: "unknown" },
+    { ...gorsel, kaynak: "<b>src</b>" }, { ...gorsel, alt: " " }, { ...gorsel, sha256: "../wrong" }]) {
+    assert.equal((await throughOrbit("haber.yayinla", { ...withCover, gorsel: bad })).body.output.durum, 422);
+  }
+  assert.equal(requests, 0, "invalid requests must never read private R2");
+  for (mode of ["truncated", "mismatch", "mime", "oversized"]) {
+    assert.equal((await throughOrbit("haber.yayinla", withCover)).body.output.durum, 422);
+  }
+  mode = "valid";
+  assert.equal((await throughOrbit("haber.yayinla", { ...withCover, gorsel: { ...gorsel, sha256: "f".repeat(64) } })).body.output.durum, 422);
+  const created = await throughOrbit("haber.yayinla", withCover, selene.actor, "cover-flow-unique-1");
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  assert.deepEqual(created.body.output.gorsel, gorsel);
+  assert.equal((await throughOrbit("haber.yayinla", withCover, selene.actor, "cover-flow-unique-1")).body.status, "replayed");
+  const { slug } = created.body.output;
+  const detail = await getArticlePageFromD1(DB, slug);
+  const feed = await getPublishedFromD1(DB, { publicationEra: "technology" });
+  for (const story of [detail.entry, feed.find(item => item.id === slug)]) {
+    assert.deepEqual([story.data.heroImage, story.data.heroKind, story.data.heroAlt, story.data.heroCredit],
+      [coverUrl(gorsel), gorsel.tur, gorsel.alt, gorsel.kaynak]);
+  }
+  assert.deepEqual((await throughOrbit("haber.haberOku", { slug })).body.output.gorsel, gorsel);
+  const image = await publicCover(env, path);
+  assert.equal(image.headers.get("content-type"), "image/webp");
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
+  assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 304);
+  const change = { slug, gerekce: "Görsel künyesi güncellendi" };
+  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true }, hemera.actor)).status, 403);
+  assert.deepEqual((await throughOrbit("haber.duzenle", { ...change, kategori: "yazilim" })).body.output.gorsel, gorsel);
+  assert.equal((await throughOrbit("haber.yayindanKaldir", change)).status, 200);
+  assert.equal((await publicCover(env, path)).status, 404);
+  assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 404);
+  assert.equal((await throughOrbit("haber.yayinaAlGeri", change)).body.output.uygulandi, true);
+  assert.equal((await publicCover(env, path)).status, 200);
+  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true })).status, 200);
+  assert.equal((await publicCover(env, path)).status, 404);
+  assert.equal((await getArticlePageFromD1(DB, slug)).entry.data.heroSuppressed, true);
+  assert.deepEqual(JSON.parse(database.prepare("SELECT previous_hero_json FROM article_revisions WHERE slug=? ORDER BY id DESC LIMIT 1").get(slug).previous_hero_json), gorsel);
+  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorsel })).status, 200);
+  assert.equal((await publicCover(env, path)).status, 200);
+  assert.equal((await getArticlePageFromD1(DB, slug)).entry.data.heroSuppressed, false);
+  console.log("Technology cover E2E: local WebP, signed Orbit writes, D1, access checks and withdrawal passed");
+}
+
 database.close();
 console.log("Technology publication E2E: all checks passed (in-memory SQLite, Orbit JWS, admin idempotency)");

@@ -1,0 +1,136 @@
+---
+import TechnologyLayout from '../../layouts/TechnologyLayout.astro';
+import { formatNewsDate } from '../../data/equinoxHaber';
+import { storyImage } from '../../data/storyImage';
+import type { technologyCategoryPage } from '../../data/technologyCategoryPage';
+import TechnologyCard from './TechnologyCard.astro';
+
+interface Props {
+  stream: NonNullable<Awaited<ReturnType<typeof technologyCategoryPage>>>;
+  basePath: '' | '/yeni';
+}
+
+const { stream, basePath } = Astro.props;
+const { category, count, page, entries, hasNext, suggestions } = stream;
+const base = `${basePath}/kategori/${category.slug}/`;
+const title = category.label + (page > 1 ? ` · Sayfa ${page}` : '');
+const description = `${category.label} alanındaki gelişmeler, açıklamalar ve kaynakları.`;
+---
+<TechnologyLayout title={title} description={description} noindex={basePath !== ''} basePath={basePath}>
+  <section class="category-page ep-container" aria-labelledby="category-title">
+    <header class="category-header">
+      <h1 class="ep-headline" id="category-title">{category.label}</h1>
+      {count > 0 && <span class="ep-kicker">{count} haber</span>}
+    </header>
+    {entries.map((entry, index) => {
+      const image = storyImage(entry);
+      const { author, pubDate, title, description } = entry.data;
+      return (
+        <article class:list={['category-story', { 'no-cover': !image }]} data-tech-article data-topic={category.slug}>
+          {image && (
+            <figure class="ep-image">
+              <img src={image.src} alt={image.alt} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />
+              {image.isAI && <figcaption>AI <span>· Temsili</span></figcaption>}
+            </figure>
+          )}
+          <div>
+            <h2><a href={`${basePath}/${entry.id}/`}>{title}</a></h2>
+            <p>{description}</p>
+            <div class="ep-meta">
+              <strong>{(author || 'Equinox Haber').replace(/ AI$/u, '')}</strong>
+              <time datetime={pubDate.toISOString()}>{formatNewsDate(pubDate)}</time>
+            </div>
+          </div>
+        </article>
+      );
+    })}
+    {entries.length === 0 && (
+      <div class="category-empty">
+        <p>Bu kategoride henüz haber yayımlanmadı.</p>
+        <a href={`${basePath}/`}>Tüm haberler <span aria-hidden="true">→</span></a>
+      </div>
+    )}
+    {suggestions.length > 0 && (
+      <section aria-labelledby="other-topics">
+        <h2 class="ep-section" id="other-topics">Diğer kategorilerden</h2>
+        <div class="ep-card-grid">
+          {suggestions.map((entry) => <TechnologyCard entry={entry} basePath={basePath} />)}
+        </div>
+      </section>
+    )}
+    {(page > 1 || hasNext) && (
+      <nav class="pager" aria-label="Kategori sayfaları">
+        {page > 1 ? <a rel="prev" href={page === 2 ? base : `${base}?sayfa=${page - 1}`}>← Daha yeni</a> : <span />}
+        <span aria-current="page">Sayfa {page}</span>
+        {hasNext ? <a rel="next" href={`${base}?sayfa=${page + 1}`}>Daha eski →</a> : <span />}
+      </nav>
+    )}
+  </section>
+</TechnologyLayout>
+
+<style>
+  .category-page { max-width: 1160px; }
+  .category-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: var(--space) 0 clamp(18px, 2.2vw, 32px);
+    border-bottom: 1px solid var(--ink);
+  }
+  .category-header h1 { margin: 0; }
+  .category-header span { color: var(--muted); }
+  .category-story {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+    align-items: center;
+    gap: clamp(24px, 3vw, 40px);
+    padding-block: clamp(22px, 2.3vw, 34px);
+    overflow-wrap: anywhere;
+  }
+  .category-story + .category-story { border-top: 1px solid var(--line); }
+  .category-story.no-cover { grid-template-columns: minmax(0, 760px); }
+  .ep-image { aspect-ratio: 1.55; }
+  .category-story h2 {
+    font-size: clamp(26px, 2.45vw, 38px);
+    letter-spacing: -.03em;
+    line-height: 1.11;
+    font-weight: 710;
+    text-wrap: pretty;
+    margin: 0;
+  }
+  .category-story a { text-decoration: none; }
+  .category-story a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .category-story p {
+    color: var(--quiet);
+    font-size: clamp(16px, 1.23vw, 18px);
+    line-height: 1.46;
+    margin: 13px 0 0;
+    text-wrap: pretty;
+  }
+  .ep-meta { margin-top: 18px; }
+  .category-empty { margin-block: var(--space) calc(var(--space) * 1.5); }
+  .category-empty p { color: var(--quiet); margin: 0 0 10px; }
+  .category-empty a { color: var(--text-accent); text-underline-offset: 4px; font-weight: 600; }
+  @media (hover: hover) {
+    .category-story:hover img { transform: scale(1.035); }
+    .category-story:hover h2 { color: var(--text-accent); }
+  }
+  @media (max-width: 900px) {
+    .ep-image { aspect-ratio: 1.3; }
+    .category-story p { display: none; }
+  }
+  @media (max-width: 600px) {
+    .category-story { gap: 15px; padding-block: 19px; }
+    .category-story h2 { font-size: clamp(18px, 4.9vw, 24px); }
+    .ep-image { aspect-ratio: 1; }
+    .ep-image figcaption { font-size: 10px; padding: 3px 5px; }
+    .ep-meta { font-size: 12px; margin-top: 10px; }
+  }
+  @media (max-width: 380px) {
+    .ep-meta { display: grid; gap: 2px; }
+    .ep-image figcaption span, .ep-meta strong + time::before { display: none; }
+  }
+</style>

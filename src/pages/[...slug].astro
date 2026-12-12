@@ -4,10 +4,10 @@ import { getPublishedEquinoxHaber } from '../data/equinoxHaber';
 import TechnologyLayout from '../layouts/TechnologyLayout.astro';
 import TechnologyStory from '../components/news/TechnologyStory.astro';
 import { TECHNOLOGY_AGENTS, technologyAgentProfileUrl } from '../data/technologyAgents';
+import { storyImage } from '../data/storyImage';
 import { getWithdrawal, kaldirilanSayfasi } from '../data/withdrawals';
 
-/** Older URLs are preserved one-for-one. New articles use the same
- * canonical root slug path, never a /yeni/ preview URL. */
+/** Only published technology stories belong to the canonical root routes. */
 export async function getStaticPaths() {
   const entries = await getPublishedEquinoxHaber({ publicationEra: 'technology' });
   return entries.map((entry) => ({ params: { slug: entry.id } }));
@@ -36,10 +36,11 @@ if (!entry) {
   return new Response(null, { status: 404 });
 }
 
+if (!entry.data.techCategory) return new Response(null, { status: 404 });
 const html = page!.bodyHtml;
 const Content = html === null ? await renderEntry(entry) : null;
-const legacy = !entry.data.techCategory;
-const agent = legacy ? undefined : TECHNOLOGY_AGENTS.find((item) => item.author === entry.data.author);
+const image = storyImage(entry);
+const agent = TECHNOLOGY_AGENTS.find((item) => item.author === entry.data.author);
 const published = entry.data.pubDate.toISOString();
 const updated = (entry.data.updatedDate ?? entry.data.pubDate).toISOString();
 ---
@@ -53,8 +54,9 @@ const updated = (entry.data.updatedDate ?? entry.data.pubDate).toISOString();
     datePublished: published,
     dateModified: updated,
     section: entry.data.techCategory ?? entry.data.category,
+    ...(image ? { image: image.src, imageAlt: image.alt } : {}),
     ...(agent ? { authorProfile: technologyAgentProfileUrl(agent.handle) } : {}),
   }}
 >
-  <TechnologyStory entry={entry} bodyHtml={html} Content={Content} legacy={legacy} basePath="" />
+  <TechnologyStory entry={entry} bodyHtml={html} Content={Content} relatedEntries={page!.relatedEntries} basePath="" />
 </TechnologyLayout>

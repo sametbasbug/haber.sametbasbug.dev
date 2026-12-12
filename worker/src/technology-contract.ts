@@ -1,8 +1,6 @@
-/**
- * Equinox Haber 2.0: modelden yalnız üç alan alan yayın sözleşmesi.
- * Kimlik, saat, başlık, URL, özet, etiket ve görsel girdisi yoktur.
- * Eski haber kabul sözleşmesine dokunmaz: 580 legacy URL çalışmaya devam eder.
- */
+/** Three mandatory fields plus an optional, pre-staged cover reference.
+ * The server still derives identity, time, headline, slug and summary. */
+import { isCover, type Cover } from "./technology-media.ts";
 export const TECHNOLOGY_CATEGORIES = [
   "yapay-zeka",
   "yazilim",
@@ -18,6 +16,7 @@ export interface TechnologyInput {
   metin: string;
   kategori: TechnologyCategory;
   kaynaklar: string[];
+  gorsel?: Cover;
 }
 
 export interface TechnologyArticle extends TechnologyInput {
@@ -58,11 +57,14 @@ export function normalizeSourceUrl(raw: string): string | null {
 
 export function validateTechnologyArticle(input: unknown): ContractResult {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return { errors: ["girdi üç alanlı bir nesne olmalı"] };
+    return { errors: ["girdi bir nesne olmalı"] };
   }
   const payload = input as Record<string, unknown>;
   const errors: string[] = [];
-  const allowed = new Set(["metin", "kategori", "kaynaklar"]);
+  const allowed = new Set(["metin", "kategori", "kaynaklar", "gorsel"]);
+  if ("gorsel" in payload && !isCover(payload.gorsel)) {
+    errors.push("gorsel geçerli sha256, alt, kaynak ve tur içermeli");
+  }
   for (const key of Object.keys(payload)) {
     if (!allowed.has(key)) errors.push(`izin verilmeyen alan: ${key}`);
   }
@@ -132,6 +134,7 @@ export function validateTechnologyArticle(input: unknown): ContractResult {
     errors: [],
     article: {
       metin: text,
+      ...(isCover(payload.gorsel) && { gorsel: payload.gorsel }),
       kategori: payload.kategori as TechnologyCategory,
       kaynaklar: sources.map((x) => x.url),
       baslik,

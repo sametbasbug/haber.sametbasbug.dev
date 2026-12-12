@@ -76,6 +76,9 @@ function markdownUret(a, etiketler, kaynaklar) {
   s.push(`updatedDate: '${tarih(a.updated_date)}'`);
   s.push(`heroImage: ${q(a.hero_image ?? "")}`);
   if (a.hero_alt) s.push(`heroAlt: ${q(a.hero_alt)}`);
+  if (a.hero_credit) s.push(`heroCredit: ${q(a.hero_credit)}`);
+  if (a.hero_suppressed === 1) s.push('heroSuppressed: true');
+  if (a.hero_kind) s.push(`heroKind: ${q(a.hero_kind)}`);
   s.push(`isDraft: ${a.is_draft ? "true" : "false"}`);
   s.push(`tags: [${etiketler.map(q).join(", ")}]`);
   s.push(`author: ${q(a.author)}`);
@@ -103,7 +106,7 @@ const makaleler = [];
 const ADIM = 60;
 for (let off = 0; off < toplam; off += ADIM) {
   makaleler.push(...sorgula(
-    "SELECT slug,title,description,category,author,body_md,hero_image,hero_alt," +
+    "SELECT slug,title,description,category,author,body_md,hero_image,hero_alt,hero_credit,hero_kind,hero_suppressed," +
     "pub_date,updated_date,is_draft,breaking,editor_pick,auto_glossary_links," +
     "publication_era,tech_category " +
     `FROM articles ORDER BY slug LIMIT ${ADIM} OFFSET ${off}`));

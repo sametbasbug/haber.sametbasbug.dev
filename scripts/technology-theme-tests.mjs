@@ -6,11 +6,13 @@ import {runInNewContext} from 'node:vm';
 // MediaQuery mocks, so a markup refactor cannot make a fake duplicated
 // controller test green while the shipped Astro layout is still broken.
 const layout=readFileSync(new URL('../src/layouts/TechnologyLayout.astro',import.meta.url),'utf8');
-const inlineScripts=[...layout.matchAll(/<script is:inline>\s*([\s\S]*?)\s*<\/script>/gu)].map((match)=>match[1]);
-assert.equal(inlineScripts.length,2,'A theme bootstrap in <head> must prevent a dark-to-light flash');
-const [bootstrap,script]=inlineScripts;
-assert.ok(script,'TechnologyLayout must contain its real inline theme controller');
-let checks=1;
+const scripts = (markup) => [...markup.matchAll(/<script is:inline>\s*([\s\S]*?)\s*<\/script>/gu)].map(match => match[1]);
+const [head, body] = layout.split('</head>');
+const bootstrap = scripts(head).find(code => code.includes('equinox-haber-theme'));
+const script = scripts(body).find(code => code.includes('[data-theme-toggle]'));
+assert.ok(bootstrap, 'A theme bootstrap in <head> must prevent a dark-to-light flash');
+assert.ok(script, 'TechnologyLayout must contain its real inline theme controller');
+let checks=2;
 
 function renderTheme({saved=null,systemDark=false,storeThrows=false}={}) {
   const attrs=new Map(), storage=new Map();
@@ -59,12 +61,20 @@ function renderEarly({saved=null,systemDark=false,storeThrows=false}={}) {
   });
   return {root,chromeColor};
 }
+// The palette can change; pre-paint, hydration and toggling must agree.
+const css = readFileSync(new URL('../src/styles/technology.css', import.meta.url), 'utf8');
+const lightColor = /color-scheme:\s*light;[^}]*--paper:\s*(#[0-9a-f]{6})/iu.exec(css)?.[1];
+const darkColor = /color-scheme:\s*dark;[^}]*--paper:\s*(#[0-9a-f]{6})/iu.exec(css)?.[1];
+assert.match(lightColor, /^#[0-9a-f]{6}$/iu);
+assert.match(darkColor, /^#[0-9a-f]{6}$/iu);
+assert.notEqual(lightColor.toLowerCase(), darkColor.toLowerCase());
+checks+=3;
 for(const [options,expectedColor,expectedChoice] of [
-  [{},'#fbfaf7',undefined],
-  [{systemDark:true},'#171a19',undefined],
-  [{saved:'dark'},'#171a19','dark'],
-  [{saved:'light',systemDark:true},'#fbfaf7','light'],
-  [{storeThrows:true,systemDark:true},'#171a19',undefined],
+  [{},lightColor,undefined],
+  [{systemDark:true},darkColor,undefined],
+  [{saved:'dark'},darkColor,'dark'],
+  [{saved:'light',systemDark:true},lightColor,'light'],
+  [{storeThrows:true,systemDark:true},darkColor,undefined],
 ]) {
   const early=renderEarly(options);
   assert.equal(early.chromeColor,expectedColor);
@@ -76,11 +86,11 @@ assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 ui=renderTheme({saved:'dark'});
 assert.equal(ui.root.dataset.tbTheme,'dark');checks++;
 assert.equal(ui.attrs.get('aria-pressed'),'true');checks++;
-assert.equal(ui.metaColor(),'#171a19');checks++;
+assert.equal(ui.metaColor(),darkColor);checks++;
 ui.click();
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 assert.equal(ui.root.dataset.tbTheme,'light');checks++;
-assert.equal(ui.metaColor(),'#fbfaf7');checks++;
+assert.equal(ui.metaColor(),lightColor);checks++;
 assert.equal(ui.storage.get('equinox-haber-theme'),'light');checks++;
 ui=renderTheme({saved:'light',systemDark:true});
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
@@ -90,14 +100,14 @@ ui.media.matches=false;ui.change();
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 ui.media.matches=true;ui.change();
 assert.equal(ui.attrs.get('aria-pressed'),'true');checks++;
-assert.equal(ui.metaColor(),'#171a19');checks++;
+assert.equal(ui.metaColor(),darkColor);checks++;
 ui.click();
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 ui.media.matches=false;ui.change();
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 ui=renderTheme({storeThrows:true,systemDark:true});
 assert.equal(ui.attrs.get('aria-pressed'),'true');checks++;
-assert.equal(ui.metaColor(),'#171a19');checks++;
+assert.equal(ui.metaColor(),darkColor);checks++;
 ui.click();
 assert.equal(ui.attrs.get('aria-pressed'),'false');checks++;
 
