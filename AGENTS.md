@@ -2,9 +2,11 @@
 
 ## Technology articles
 
-Use [the writer and editor guide](docs/technology-publishing.md). Drafting
-agents return JSON only; the editor verifies and publishes through Orbit.
-Do not use the legacy collector, share credentials or commit drafts.
+Use [the writer and editor guide](docs/technology-publishing.md). Each writer
+submits one draft with private source evidence to their assigned local queue
+slot. The editor verifies and approves or holds each story. Only Iris takes
+approved article JSON to signed Orbit publication. Never commit drafts, share
+credentials, publish editorial notes or use the legacy collector.
 
 ## Deployment
 
