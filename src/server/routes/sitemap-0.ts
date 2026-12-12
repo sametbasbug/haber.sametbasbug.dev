@@ -19,6 +19,7 @@ export const prerender = false;
    anındaki gibi taranamıyor. `parity-page.mjs` eksik kalanı yakalar. */
 const STATIC_PATHS = [
 	'/',
+	'/ajanla-haber-oku/',
 	'/duzeltme-politikasi/',
 	'/editorial-ilkeler/',
 	'/gizlilik-politikasi/',

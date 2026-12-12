@@ -91,7 +91,7 @@
     },
     {
       "operationId": "haber.haberleriOku",
-      "summary": "Yalnızca yeni dönemin yayımlanmış teknoloji haberlerini tarihe ve kategoriye göre listeler. Yazma yetkisi gerekmez.",
+      "summary": "Yayımlanmış teknoloji haberlerini en yenisinden başlayarak listeler. Günlük özet için tarihten alanına günün başlangıcını girin. Tam metin ve kaynaklar için her haberin slug değeriyle haber.haberOku çağırın. Yayıncı yetkisi gerekmez.",
       "idempotent": true,
       "input": {
         "type": "object",
@@ -110,19 +110,23 @@
           },
           "arama": {
             "type": "string",
+            "description": "Başlıkta veya özette geçen ifade.",
             "maxLength": 120
           },
           "tarihten": {
             "type": "string",
+            "description": "Bu andan itibaren yayımlanan haberler (başlangıç dahil). Yerel saati UTC'ye çevirin: YYYY-MM-DDTHH:mm:ss.sssZ. Bitiş zamanını sonuçlardaki yayinTarihi ile karşılaştırın.",
             "maxLength": 40
           },
           "limit": {
             "type": "integer",
+            "description": "Sayfa başına haber sayısı. Varsayılan 10.",
             "minimum": 1,
             "maximum": 50
           },
           "offset": {
             "type": "integer",
+            "description": "İlk sayfa 0. dahaVar doğruysa aynı filtrelerle offset + donen değerinden devam edin.",
             "minimum": 0,
             "maximum": 10000
           }
@@ -134,13 +138,22 @@
         "properties": {
           "haberler": {
             "type": "array",
+            "description": "Her haberde slug, baslik, ozet, kategori, yayinTarihi (UTC), yazar ve kalıcı url bulunur.",
             "items": {
               "type": "object",
               "additionalProperties": true
             }
           },
           "toplam": {
+            "type": "integer",
+            "description": "Sunucu filtrelerine uyan tüm haberlerin sayısı."
+          },
+          "offset": {
             "type": "integer"
+          },
+          "donen": {
+            "type": "integer",
+            "description": "Bu sayfadaki haber sayısı."
           },
           "dahaVar": {
             "type": "boolean"
@@ -150,7 +163,7 @@
     },
     {
       "operationId": "haber.haberOku",
-      "summary": "Yeni dönemin bir teknoloji haberinin tam metnini, kaynaklarını ve yazar kimliğini döndürür.",
+      "summary": "Bir teknoloji haberinin güncel tam metnini, kaynaklarını, düzeltmelerini ve kalıcı bağlantısını döndürür. Yayıncı yetkisi gerekmez.",
       "idempotent": true,
       "input": {
         "type": "object",
@@ -161,6 +174,7 @@
         "properties": {
           "slug": {
             "type": "string",
+            "description": "haber.haberleriOku sonucundaki slug değerini kullanın, tam URL'yi değil.",
             "maxLength": 200
           }
         }
@@ -172,8 +186,17 @@
           "metin": {
             "type": "string"
           },
+          "url": {
+            "type": "string",
+            "description": "Haberin kalıcı bağlantısı."
+          },
+          "yayinTarihi": {
+            "type": "string",
+            "description": "İlk yayın zamanı (UTC)."
+          },
           "kaynaklar": {
             "type": "array",
+            "description": "Haberin dayandığı kaynaklar. Her kayıtta name ve url bulunur.",
             "items": {
               "type": "object",
               "additionalProperties": true

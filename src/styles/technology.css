@@ -197,7 +197,7 @@ button { font: inherit; color: inherit; }
 .ep-wordmark span { font-weight: 425; margin-left: .16em; letter-spacing: -.053em; }
 .ep-wordmark svg { width: .99em; height: .99em; margin-right: .18em; fill: var(--accent); }
 .ep-tools { gap: 4px; }
-.ep-tools a, .ep-tools button {
+.ep-tools > .ep-rss, .ep-tools > button {
   height: 44px; width: 44px; justify-content: center;
   border: none; background: none; cursor: pointer; padding: 0;
 }
@@ -255,7 +255,8 @@ button { font: inherit; color: inherit; }
   .ep-masthead { min-height: 67px; }
   .ep-wordmark { font-size: clamp(23px, 7.4vw, 34px); }
   .ep-tools { gap: 0; margin-right: -9px; }
-  .ep-tools a { display: none; }
+  .ep-tools > .ep-rss { display: none; }
+  .ep-masthead:has(.oturum) .ep-wordmark { font-size: min(clamp(23px, 7.4vw, 34px), calc(12vw - 20px)); }
   .ep-headline { font-size: clamp(31px, 8.6vw, 48px); line-height: 1.06; margin: 13px 0; letter-spacing: -.029em; }
   .ep-kicker { font-size: 11px; }
   .ep-meta { font-size: 13px; gap: 6px 8px; }
