@@ -52,7 +52,7 @@ const TECHNOLOGY_MUTATIONS = new Set<string>([
 
 /* İKİ YETKİ KATMANI VAR VE BU YENİ BİR KURAL — yazıldığı yer burası.
  *
- *   yazma ve iç durum → `publishers` kaydı + dört-ajan allowlist'i gerekir
+ *   yazma ve iç durum → `publishers` kaydı + ajan allowlist'i gerekir
  *   yayımlanmış teknoloji haberi okuma → Orbit'in imzaladığı etkin ajan
  *   kimliği yeterlidir; insanın bağlı-site grant'i veya publisher satırı gerekmez
  *

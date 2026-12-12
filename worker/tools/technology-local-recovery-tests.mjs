@@ -22,7 +22,7 @@ const files = readdirSync(new URL('../migrations/',import.meta.url))
   .filter(name=>/^\d{4}_.+\.sql$/u.test(name)).sort();
 const before=files.filter(name=>Number(name.slice(0,4))<=11);
 const after=files.filter(name=>Number(name.slice(0,4))>=12);
-assert.ok(before.length>=11 && after.length===7,'expected old and future migration sets');
+assert.ok(before.length===11 && after.length>=8 && files.every((name,index)=>Number(name.slice(0,4))===index+1),'expected old and future migration sets');
 
 const tmp=mkdtempSync(join(tmpdir(),'haber-recovery-test-'));
 const fixture=join(tmp,'historical-archive.sql');
@@ -98,7 +98,7 @@ try {
   assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(),[]);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   console.log('Local D1 recovery rehearsal PASS: 580 historical published articles, sources/tags preserved,');
-  console.log('pre-0012 schema restored after partial or full 0012-0018; synthetic new-era story absent.');
+  console.log('pre-0012 schema restored after partial or full 0012-'+after.at(-1).slice(0,4)+'; synthetic new-era story absent.');
   console.log('This does NOT perform or prove Cloudflare production Time Travel restoration.');
 } finally {
   restored?.close();

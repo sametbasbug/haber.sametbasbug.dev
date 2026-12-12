@@ -6,6 +6,21 @@ does not accept uploads from visitors.
 
 ## 1. Stage an approved file
 
+If using an authenticated Cloudflare connector, prepare the file offline first:
+
+```sh
+npm run --silent haber:gorsel -- prepare ./cover.png ./prepared.webp ai "Bakır yollarla çevrili işlemci" "Equinox Haber"
+```
+
+This **does not upload** or call Wrangler. It creates a new private file (refuses
+overwrite) and prints the same `gorsel` JSON as the upload modes. Review the
+crop. The operator uploads the exact bytes to the private HERO bucket at
+`technology/<gorsel.sha256>.webp` with `Content-Type: image/webp`, then verifies
+the object before publishing. Do not re-encode after hashing. Use a temporary
+directory outside the checkout; remove the prepared copy after verification.
+
+### Alternative: preparation and upload with Wrangler
+
 The operator needs R2 object write
 access for the chosen bucket via the repository's existing Wrangler session or
 its protected environment. The Orbit publisher does not receive that credential.
@@ -15,7 +30,7 @@ For a local test, run `npm ci` and `npm run dev:db`, then:
 npm run --silent haber:gorsel -- local ./cover.png ai "Bakır yollarla çevrili işlemci" "Equinox Haber"
 ```
 
-The first argument is mandatory: `local` uses only the Wrangler emulator;
+For these combined modes, the first argument is mandatory: `local` uses only the Wrangler emulator;
 `staging` targets `haber-gorseller-staging`; `production` targets
 `haber-gorseller`. The latter two **write to Cloudflare**. Use only the approved
 environment. Never put tokens into command arguments, article data or logs.

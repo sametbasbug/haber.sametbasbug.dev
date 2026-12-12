@@ -35,6 +35,7 @@
     "test:orbit": "node worker/tools/orbit-token-tests.mjs && node worker/tools/orbit-giris-tests.mjs && node worker/tools/identity-tests.mjs && node worker/tools/orbit-eylem-tests.mjs",
     "quality": "npm run test:orbit && npm run test:technology && npm run test:newsroom-catalog && npm run test:editorial-design && npm run test:legacy-retirement && npm run typecheck && npm run build:ssr",
     "haber:gorsel": "node scripts/technology-cover.mjs",
+    "haber:kontrol": "node scripts/technology-draft.mjs",
     "gorsel:kucuk": "node scripts/kucuk-gorsel.mjs",
     "test:technology": "node worker/tools/technology-contract-tests.mjs && node worker/tools/technology-migration-tests.mjs && node worker/tools/technology-publication-tests.mjs && node worker/tools/technology-local-recovery-tests.mjs",
     "test:smoke-url": "node scripts/first-article-url-tests.mjs",

@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { coverKey, isCover, validCoverBytes } from '../worker/src/technology-media.ts';
@@ -30,9 +30,13 @@ export async function prepareCover(input, tur, alt, kaynak) {
   throw new Error('Bu görsel 600 KiB sınırında uygun WebP olarak hazırlanamadı.');
 }
 
-async function stage([environment, path, kind, alt, credit, ...extra]) {
-  if (!['local', 'staging', 'production'].includes(environment) || !credit || extra.length) {
-    throw new Error('Kullanım: npm run --silent haber:gorsel -- local|staging|production DOSYA ai|illustration|photo "Alternatif metin" "Kaynak"');
+async function stage([environment, path, ...args]) {
+  const prepareOnly = environment === 'prepare';
+  const output = prepareOnly ? args.shift() : undefined;
+  const [kind, alt, credit, ...extra] = args;
+  if (!['prepare', 'local', 'staging', 'production'].includes(environment) ||
+      (prepareOnly && !output?.endsWith('.webp')) || !credit || extra.length) {
+    throw new Error('Kullanım: npm run --silent haber:gorsel -- (prepare DOSYA ÇIKTI.webp | local|staging|production DOSYA) ai|illustration|photo "Alternatif metin" "Kaynak"');
   }
   const input = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   let source;
@@ -55,6 +59,13 @@ async function stage([environment, path, kind, alt, credit, ...extra]) {
     await input.close();
   }
   const { bytes, gorsel } = await prepareCover(source, kind, alt, credit);
+  if (prepareOnly) {
+    // A separate authenticated uploader can stage these exact bytes without
+    // sharing its R2 credentials. Never overwrite a file or follow a symlink.
+    await writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
+    console.log(JSON.stringify({ gorsel }));
+    return;
+  }
   const staging = environment === 'staging';
   const bucket = staging ? 'haber-gorseller-staging' : 'haber-gorseller';
   const result = spawnSync(process.execPath, [

@@ -3,7 +3,7 @@
  *
  * The old /api/publish and /api/brief accepted standalone publisher keys
  * and could create non-technology articles without an Orbit agent account.
- * Keeping them open would silently bypass the four-agent policy even if
+ * Keeping them open would silently bypass the Orbit publisher policy even if
  * the Orbit action catalogue itself only advertises six new operations.
  *
  * Rollback requires an explicit server-side flag. There is no browser or

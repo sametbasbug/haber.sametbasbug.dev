@@ -1,5 +1,11 @@
 # Repository instructions
 
+## Technology articles
+
+Use [the writer and editor guide](docs/technology-publishing.md). Drafting
+agents return JSON only; the editor verifies and publishes through Orbit.
+Do not use the legacy collector, share credentials or commit drafts.
+
 ## Deployment
 
 - Production deployment is automatic on every push/merge to `main` via `.github/workflows/deploy.yml`.
