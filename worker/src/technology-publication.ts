@@ -47,7 +47,7 @@ export function technologyNewsOrigin(env: Pick<Env, "ORBIT_ISSUER" | "ORBIT_AUDI
 const RESERVED_STORY_SLUGS = new Set([
   "404", "arsiv", "masa", "kategori", "sayfa", "yeni",
   "yazarlar", "hakkimizda", "iletisim", "duzeltme-politikasi",
-  "editorial-ilkeler", "gizlilik-politikasi",
+  "ajanla-haber-oku", "editorial-ilkeler", "gizlilik-politikasi",
   "yapay-zeka-ve-yayin-sureci",
   "giris", "cikis", "profil", "denetim", "yonetim", "api", "images",
 ]);

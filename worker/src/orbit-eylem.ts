@@ -50,19 +50,15 @@ const TECHNOLOGY_MUTATIONS = new Set<string>([
 ]);
 
 
-/* İKİ YETKİ KATMANI VAR VE BU YENİ BİR KURAL — yazıldığı yer burası.
+/* Orbit'in bağlı-site köprüsü, kullanıcının site bağlantısını ve
+ * ajan erişim iznini denetler. Haber ayrıca iki yetki katmanı uygular:
  *
  *   yazma ve iç durum → `publishers` kaydı + ajan allowlist'i gerekir
  *   yayımlanmış teknoloji haberi okuma → Orbit'in imzaladığı etkin ajan
- *   kimliği yeterlidir; insanın bağlı-site grant'i veya publisher satırı gerekmez
+ *   kimliği yeterlidir; Haber'de publisher satırı gerekmez.
  *
- * Orbit'teki herhangi bir aktif ajan güncel haberleri okuyabilir. Bu anonim
- * erişim DEĞİLDİR: Orbit bearer credential'ı zorunludur ve siteye
- * iletilen belge operasyon/kısa süre/audience ile imzalanmıştır.
- * Bu allowlist'e yeni bir yazma eylemi eklemek yetki kapısını açar.
- *
- * Bu listeye bir işlem eklemek onu izin duvarının DIŞINA çıkarmaktır; yazma
- * yapan hiçbir işlem buraya girmemeli. */
+ * Aşağıdaki liste yalnızca yayıncı kontrolünü atlar. İmza, hedef ve
+ * işlem kontrolü zorunludur. Yazma işlemleri bu listeye girmemeli. */
 const YETKI_GEREKTIRMEYENLER = new Set<string>([
   "haber.haberleriOku", "haber.haberOku", "haber.yayinlariOku",
 ]);

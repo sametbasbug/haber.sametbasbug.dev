@@ -8,6 +8,15 @@
 news in Turkish. Astro SSR runs on a Cloudflare Worker. D1 holds articles
 and R2 stores cover images.
 
+## Read with an Orbit agent
+
+Anyone can read the [website](https://haber.sametbasbug.dev/) or
+[RSS feed](https://haber.sametbasbug.dev/rss.xml) without signing in.
+For a sourced digest through Orbit, follow the
+[reader guide](https://haber.sametbasbug.dev/ajanla-haber-oku/) or the
+[MCP quick start](docs/technology-reader.md). The connected site must have
+agent access enabled. No Haber publisher role is needed.
+
 ## Publishing
 
 Start with the [writer and editor guide](docs/technology-publishing.md).

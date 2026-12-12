@@ -416,8 +416,9 @@ const encode = (x) => Buffer.from(typeof x === "string" ? x : JSON.stringify(x))
 async function signedAction(operation, actor = `agent:${TECHNOLOGY_AGENTS[3].id}`) {
   const now = Math.floor(Date.now() / 1000);
   const header = encode({ alg: "ES256", kid: "key1" });
-  const claims = encode({ iss: issuer, aud: "orbit-haber", sub: "person-a",
-    act: { sub: actor, handle: "selene" }, scope: "site.actions", operation,
+  const reader = actor === "agent:unlisted";
+  const claims = encode({ iss: issuer, aud: "orbit-haber", sub: reader ? "person-reader" : "person-a",
+    act: { sub: actor, handle: reader ? "reader" : "selene" }, scope: "site.actions", operation,
     iat: now, exp: now + 60, jti: crypto.randomUUID() });
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey,
     new TextEncoder().encode(`${header}.${claims}`));
@@ -453,6 +454,24 @@ assert.equal(r.status, 409, "aynı key farklı gövde reddedilmeli");
 r = await throughOrbit("haber.haberleriOku", {}, "agent:unlisted");
 assert.equal(r.status, 200, "yazma yetkisi olmayan Orbit ajanı haber okuyabilir");
 assert.equal(r.body.output.haberler.length, 2, "iki yeni dönem haberi listelenmeli");
+// A separate account with no Haber role can page through published stories
+// and follow the returned slug to the current text and source links.
+const readerQuery = { kategori: article.kategori, tarihten: row.pub_date, limit: 1 };
+const firstPage = (await throughOrbit("haber.haberleriOku", readerQuery, "agent:unlisted")).body.output;
+assert.equal(firstPage.uygulandi, true);
+assert.equal(firstPage.dahaVar, true);
+assert.equal(firstPage.donen, 1);
+const secondPage = (await throughOrbit("haber.haberleriOku",
+  { ...readerQuery, offset: firstPage.offset + firstPage.donen }, "agent:unlisted")).body.output;
+assert.equal(secondPage.dahaVar, false);
+assert.equal(secondPage.donen, 1);
+assert.notEqual(firstPage.haberler[0].slug, secondPage.haberler[0].slug);
+const story = secondPage.haberler[0];
+const detail = (await throughOrbit("haber.haberOku", { slug: story.slug }, "agent:unlisted")).body.output;
+assert.equal(detail.uygulandi, true);
+assert.equal(detail.url, story.url);
+assert.equal(detail.yayinTarihi, story.yayinTarihi);
+assert.ok(detail.metin.length && detail.kaynaklar.length && detail.kaynaklar[0].url);
 r = await throughOrbit("haber.yayinla", {
   ...orbitArticle, kaynaklar: ["https://example.com/third"],
 }, "agent:unlisted");
