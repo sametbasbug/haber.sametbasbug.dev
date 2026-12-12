@@ -11,8 +11,9 @@ and R2 stores cover images.
 ## Publishing
 
 Start with the [writer and editor guide](docs/technology-publishing.md).
-Writers return Markdown, a category and source links in one JSON object.
-Iris reviews the draft, adds an optional [cover](docs/technology-covers.md)
+Writers submit drafts with source evidence to a private batch queue. An
+independent editor verifies the evidence and prepares the publication payload.
+Iris approves the final story, adds an optional [cover](docs/technology-covers.md)
 and publishes through Orbit. New stories do not require an RSS collector,
 Python, shared credentials, a git commit or a rebuild.
 

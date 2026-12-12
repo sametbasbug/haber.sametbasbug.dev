@@ -3,6 +3,7 @@ import { formatNewsDate } from '../../data/equinoxHaber';
 import { TECHNOLOGY_AGENTS, technologyAgentProfileUrl } from '../../data/technologyAgents';
 import { categoryLabel } from '../../data/technologyCategories';
 import { storyImage } from '../../data/storyImage';
+import { storySources } from '../../data/storySources';
 import TechnologyCard from './TechnologyCard.astro';
 
 const { entry, bodyHtml, Content, basePath = '', relatedEntries = [] } = Astro.props;
@@ -13,6 +14,7 @@ const topic = categoryLabel(techCategory);
 const topicHref = `${basePath}/kategori/${techCategory}/`;
 // D1 stores the sanitized body complete with its own source section. The
 // description is a truncated excerpt of that same lead, not a second deck.
+const sources = storySources(bodyHtml, entry.data.sources);
 const hasSourcesAnchor = bodyHtml?.includes('id="kaynaklar"');
 const related = relatedEntries
   .filter((item: typeof entry) => item.id !== entry.id && item.data.techCategory)
@@ -53,7 +55,21 @@ const related = relatedEntries
 
   <div class="story-reading">
     <div class="story-content">
-      {bodyHtml === null ? (Content ? <Content /> : null) : <Fragment set:html={bodyHtml ?? ''} />}
+      {bodyHtml === null ? (Content ? <Content /> : null) : <Fragment set:html={sources?.bodyHtml ?? bodyHtml ?? ''} />}
+      {sources && (
+        <section class="story-sources" aria-labelledby="kaynaklar">
+          <h2 id="kaynaklar">Kaynaklar</h2>
+          {sources.items.map(({ url, domain, title }, index) => (
+            <>
+              {index === 1 && <h3 id="ek-kaynaklar">Ek kaynaklar</h3>}
+              <a class="story-source" href={url}>
+                <span>{title} <span aria-hidden="true">↗</span></span>
+                <small>{index === 0 && 'Ana kaynak · '}{domain}</small>
+              </a>
+            </>
+          ))}
+        </section>
+      )}
     </div>
     <footer class="story-end">
       <a href={topicHref}>{topic} haberleri <span aria-hidden="true">→</span></a>
@@ -180,6 +196,19 @@ const related = relatedEntries
     font-size: .88em;
   }
   .story-content :global(:is(#kaynaklar, #ek-kaynaklar) + ul li) { padding: 0; }
+  .story-sources #ek-kaynaklar { margin-top: 1em; font-size: .96em; }
+  .story-sources .story-source {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 10px;
+    font: 630 17px/1.4 var(--sans);
+    text-decoration: none;
+  }
+  .story-source + .story-source { border-top: 1px solid var(--line); }
+  .story-source > span { text-decoration: underline; text-underline-offset: .18em; }
+  .story-source:hover > span { text-decoration-thickness: 2px; }
+  .story-source small { color: var(--muted); font: 500 13px/1.5 var(--mono); }
   .story-end {
     display: flex;
     justify-content: space-between;
