@@ -1,0 +1,47 @@
+---
+interface Props {
+  slug: string;
+  saved: boolean;
+  returnTo: string;
+  listTitle?: string;
+}
+
+const { slug, saved, returnTo, listTitle } = Astro.props;
+---
+<form method="POST" action="/kaydedilenler/" data-astro-reload>
+  <input type="hidden" name="slug" value={slug} />
+  <input type="hidden" name="donus" value={returnTo} />
+  <button
+    type="submit"
+    name="islem"
+    value={saved ? 'kaldir' : 'kaydet'}
+    class:list={['bookmark', { saved, compact: listTitle }]}
+    aria-label={listTitle ? `Kaldır: ${listTitle}` : undefined}
+  >
+    <svg viewBox="0 0 20 22" aria-hidden="true">
+      <path d="M4 2.5h12v17L10 15l-6 4.5Z" />
+    </svg>
+    {listTitle ? 'Kaldır' : saved ? 'Kaydı kaldır' : 'Kaydet'}
+  </button>
+</form>
+<style>
+  form { margin: 0; }
+  .bookmark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--line);
+    padding: 0 14px;
+    min-height: 44px;
+    background: transparent;
+    color: var(--ink);
+    font: 650 14px/1.3 var(--sans);
+    cursor: pointer;
+  }
+  svg { width: 16px; height: 18px; stroke: currentColor; stroke-linejoin: round; stroke-width: 1.8; fill: none; }
+  .saved svg { fill: currentColor; color: var(--text-accent); }
+  .compact { color: var(--quiet); border: 0; padding: 0 2px; font-weight: 550; }
+  .bookmark:hover { color: var(--text-accent); border-color: currentColor; }
+  .compact:hover { text-decoration: underline; text-underline-offset: .22em; }
+</style>

@@ -5,12 +5,26 @@ import { categoryLabel } from '../../data/technologyCategories';
 import { storyImage } from '../../data/storyImage';
 import { storySources } from '../../data/storySources';
 import TechnologyCard from './TechnologyCard.astro';
+import SaveNews from './SaveNews.astro';
+import { getDatabase } from '#runtime-env';
+import { oturumCereziVarMi } from '../../server/session';
+import { isNewsSaved } from '../../server/saved-news';
+import { orbitLoginConfigured, pageReader } from '../reader-session';
 
 const { entry, bodyHtml, Content, basePath = '', relatedEntries = [] } = Astro.props;
 const { author, title, pubDate, updatedDate, techCategory } = entry.data;
 const agent = TECHNOLOGY_AGENTS.find((item) => item.author === author);
 const image = storyImage(entry);
 const topic = categoryLabel(techCategory);
+const db = getDatabase();
+const reader = db && oturumCereziVarMi(Astro.request)
+  ? await pageReader(Astro.locals, db, Astro.request)
+  : null;
+const canSignIn = db && !reader && orbitLoginConfigured();
+// An unavailable reading list should never take the public article offline.
+const saved = db && reader
+  ? await isNewsSaved(db, reader.orbitSubject, entry.id).catch(() => null)
+  : null;
 const topicHref = `${basePath}/kategori/${techCategory}/`;
 // D1 stores the sanitized body complete with its own source section. The
 // description is a truncated excerpt of that same lead, not a second deck.
@@ -39,6 +53,24 @@ const related = relatedEntries
         <span>Güncellendi: <time datetime={updatedDate.toISOString()}>{formatNewsDate(updatedDate)}</time></span>
       )}
       {hasSourcesAnchor && <a class="story-jump" href="#kaynaklar">Kaynaklar <span aria-hidden="true">↓</span></a>}
+      {reader ? (
+        <div class="story-save">
+          {saved === null ? (
+            <span role="status">Kayıt durumu alınamadı.</span>
+          ) : (
+            <SaveNews slug={entry.id} saved={saved} returnTo={`/${entry.id}/`} />
+          )}
+          {saved && <a href="/profil/">Kaydedilenler <span aria-hidden="true">→</span></a>}
+        </div>
+      ) : canSignIn && (
+        <form method="POST" action="/giris/orbit" class="story-login" data-astro-reload>
+          <input type="hidden" name="donus" value={Astro.url.pathname} />
+          <button type="submit" title="Orbit ile giriş">
+            <svg viewBox="0 0 20 22" aria-hidden="true"><path d="M4 2.5h12v17L10 15l-6 4.5Z" /></svg>
+            Kaydetmek için giriş yap
+          </button>
+        </form>
+      )}
     </div>
   </header>
   {image && (
@@ -123,6 +155,22 @@ const related = relatedEntries
   .story-byline > :first-child { font-weight: 730; color: var(--ink); font-size: 17px; }
   .story-byline > :first-child span { font-size: 13px; color: var(--text-accent); }
   .story-jump { color: var(--text-accent); font-weight: 650; }
+  .story-save { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .story-save a, .story-login button { font: 620 14px/1.4 var(--sans); color: var(--quiet); }
+  .story-login { margin: 0; }
+  .story-login button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    text-align: left;
+    padding: 0;
+    min-height: 44px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .story-login button:hover { color: var(--text-accent); }
+  .story-login svg { flex: 0 0 16px; height: 18px; stroke: currentColor; stroke-linejoin: round; stroke-width: 1.8; fill: none; }
   .story-figure { margin: 0; }
   .story-figure .ep-image { aspect-ratio: 2.32; }
   .story-figure figcaption {
@@ -228,6 +276,7 @@ const related = relatedEntries
     .story-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 0; border: 0; font-size: 13px; }
     .story-byline > :first-child { font-size: 14px; }
     .story-jump { margin-left: auto; }
+    .story-save, .story-login { flex-basis: 100%; }
     .story-figure .ep-image { aspect-ratio: 1.58; }
     .story-figure figcaption { font-size: 11px; }
   }
