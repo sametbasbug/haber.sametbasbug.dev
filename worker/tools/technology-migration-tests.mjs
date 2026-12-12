@@ -19,7 +19,8 @@ const hemera = TECHNOLOGY_AGENTS.find((agent) => agent.name === 'Hemera');
 const nyx = TECHNOLOGY_AGENTS.find((agent) => agent.name === 'Nyx');
 const asteria = TECHNOLOGY_AGENTS.find((agent) => agent.name === 'Asteria');
 const selene = TECHNOLOGY_AGENTS.find((agent) => agent.name === 'Selene');
-assert.ok(hemera && nyx && asteria && selene, 'Orbit actor identity list must remain complete');
+const iris = TECHNOLOGY_AGENTS.find((agent) => agent.name === 'Iris');
+assert.ok(hemera && nyx && asteria && selene && iris, 'Orbit actor identity list must remain complete');
 const syntheticSponsor = 'pairwise-synthetic-test-sponsor';
 let assertions = 0;
 
@@ -58,7 +59,7 @@ for (const mode of ['valid', 'missing', 'disabled', 'cannot-publish', 'no-sponso
       db.exec(readFileSync(new URL(file, root), 'utf8'));
     }
     const expected = mode === 'valid' ? 1 : 0;
-    for (const agent of [nyx, asteria]) {
+    for (const agent of [nyx, asteria, iris]) {
       const record = db.prepare(
         'SELECT author,may_write_brief,may_publish,disabled_at,acts_for FROM publishers WHERE subject=?',
       ).get('agent:'+agent.id);
@@ -73,8 +74,8 @@ for (const mode of ['valid', 'missing', 'disabled', 'cannot-publish', 'no-sponso
         assertions += 5;
       }
     }
-    // The exact SELECT used by the remote Wrangler production acceptance
-    // must agree with the guarded seed, not just a JS copy of its policy.
+    // The original 0016 cutover query deliberately checks its four historical
+    // writers only. The current roster and Iris binding are checked separately.
     const readiness=db.prepare(
       readFileSync(new URL('../queries/technology-release-readiness.sql', import.meta.url),'utf8'),
     ).get();
@@ -123,7 +124,7 @@ for (const mode of ['valid', 'missing', 'disabled', 'cannot-publish', 'no-sponso
     }
     // Forward-compatible no-op: if a migration is run again, its guarded
     // seeding statements never widen or duplicate any permission.
-    for (const file of targetMigrations.filter((file)=>/0013_|0014_/u.test(file))) {
+    for (const file of targetMigrations.filter((file)=>/0013_|0014_|0019_/u.test(file))) {
       const sql=readFileSync(new URL(file,root),'utf8');
       // Cloudflare applies a migration only once. Re-run only the guarded
       // seed INSERT here: replaying 0014's CREATE TABLE is not valid SQL.
@@ -133,11 +134,18 @@ for (const mode of ['valid', 'missing', 'disabled', 'cannot-publish', 'no-sponso
       assert.ok(insertSql.startsWith('INSERT INTO') || insertSql.includes('INSERT INTO publishers'));
       db.exec(insertSql);
     }
+    if (mode === 'valid') {
+      // A revoked publisher must never be resurrected, even after a replay.
+      db.prepare('UPDATE publishers SET disabled_at=? WHERE subject=?').run('revoked','agent:'+iris.id);
+      db.exec(readFileSync(new URL('0019_register_iris_publisher.sql',root),'utf8'));
+      assert.equal(db.prepare('SELECT disabled_at FROM publishers WHERE subject=?').get('agent:'+iris.id).disabled_at,'revoked');
+      assertions++;
+    }
     const after=db.prepare('SELECT COUNT(*) AS n FROM newsroom_administrators').get();
     assert.equal(after.n,expected);
     assertions++;
     const count=db.prepare('SELECT COUNT(*) AS n FROM publishers').get();
-    assert.equal(count.n,1 + (mode === 'missing' ? 0 : 1) + 2*expected);
+    assert.equal(count.n,1 + (mode === 'missing' ? 0 : 1) + (TECHNOLOGY_AGENTS.length-2)*expected);
     assertions++;
   } finally {
     db.close();

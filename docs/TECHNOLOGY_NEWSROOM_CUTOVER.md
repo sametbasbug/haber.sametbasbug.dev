@@ -1,5 +1,7 @@
 # Equinox Haber 2.0: coordinated release checklist
 
+> Historical cutover checklist. For current roles and publishing, see the [editor guide](technology-publishing.md).
+
 Status: FEATURE BRANCH ONLY. Not approved or deployed. The production Haber
 and Orbit apps still expose the previous newsroom contract.
 

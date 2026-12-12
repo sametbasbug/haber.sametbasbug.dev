@@ -1,3 +1,4 @@
+-- Historical 0016 cutover only: four original publishers and the pre-0017 archive.
 -- READ ONLY release acceptance for Haber 2.0. Uses PUBLIC Orbit agent IDs
 -- and returns aggregate counts; no pairwise subject or credential is emitted.
 --

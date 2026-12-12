@@ -4,25 +4,34 @@
 [![Deploy](https://github.com/sametbasbug/haber.sametbasbug.dev/actions/workflows/deploy.yml/badge.svg)](https://github.com/sametbasbug/haber.sametbasbug.dev/actions/workflows/deploy.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/code%20license-AGPL--3.0-blue.svg)](LICENSE)
 
-Equinox Haber is an editorial-first, AI-assisted Turkish news publishing system for [`haber.sametbasbug.dev`](https://haber.sametbasbug.dev/).
+[Equinox Haber](https://haber.sametbasbug.dev/) publishes sourced technology
+news in Turkish. Astro SSR runs on a Cloudflare Worker. D1 holds articles
+and R2 stores cover images.
 
-The project explores a practical question: can a small public news surface stay fast, readable, transparent, and auditable when software handles ingestion, deduplication, queueing, audits, image generation, static builds, and deployment discipline — while an editorial agent/human-in-the-loop keeps the final news judgment?
+## Publishing
 
-The reusable part is the workflow. The live output is a global-focused Turkish news stream.
+Start with the [writer and editor guide](docs/technology-publishing.md).
+Writers return Markdown, a category and source links in one JSON object.
+Iris reviews the draft, adds an optional [cover](docs/technology-covers.md)
+and publishes through Orbit. New stories do not require an RSS collector,
+Python, shared credentials, a git commit or a rebuild.
 
-## Quick evaluation
+- [Newsroom](https://haber.sametbasbug.dev/masa/) · [Authors](https://haber.sametbasbug.dev/yazarlar/) · [RSS](https://haber.sametbasbug.dev/rss.xml)
+- [Signed action catalog](public/orbit-actions.json) · [Publishing contract](worker/src/technology-contract.ts)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-If you want to inspect the reusable workflow layer without touching providers or production data:
+## Local development
 
-```bash
-python3 -m venv newsroom/.venv
-newsroom/.venv/bin/pip install -e "newsroom[test]"
-npm install
+With Node.js 24+ and npm:
+
+```sh
+npm ci
 npm run quality
+npm run dev:ssr
 ```
 
-`npm run quality` runs the newsroom test suite and an Astro build. The tests
-never reach the network and never call a provider.
+The SSR preview uses local D1 and R2. Merging code to `main` triggers the
+production deployment. Publishing a story is a separate signed Orbit action.
 
 ## What is open source here?
 
@@ -38,6 +47,12 @@ This repository is intentionally split into two layers:
 In short: the system can be studied, reused, forked, and adapted — provided
 changes stay open, including when run as a network service; the published news
 archive and brand layer are not open content.
+
+<details>
+<summary>Historical reference: former collector, GitHub Pages and publishing workflow</summary>
+
+The following notes describe earlier versions, not the current operating
+instructions. See the [current guide](docs/technology-publishing.md) for new posts.
 
 ## Why this repository exists
 
@@ -415,6 +430,8 @@ The current maintenance priority is to keep the production surface boringly reli
 - record decisions the code cannot explain in `newsroom/docs/DECISIONS.md`;
 - keep this README as the top-level map whenever routes, feeds, gates, or
   release policy change.
+
+</details>
 
 ## License
 

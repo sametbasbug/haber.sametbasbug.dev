@@ -28,7 +28,7 @@
  *
  * Yeni teknoloji yayınında Orbit, 60 saniyelik imzalı eylem belgesi
  * taşır. Ajan Haber'e bağımsız bir anahtar göndermez; kimliği Orbit
- * doğrular, yayın hakkını bu sitenin dört-ajan allowlist'i ve D1
+ * doğrular, yayın hakkını bu sitenin ajan allowlist'i ve D1
  * publisher kaydı belirler. Eski anahtar veya ID token'ı bu yetkiyi
  * vermez. Ayrı insan yönetici oturumu da ajan kimliğini taklit etmez.
  * ———————————————————————————————————————————————————————————————— */

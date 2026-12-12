@@ -11,7 +11,7 @@ import { TECHNOLOGY_AGENTS } from "../../src/data/technologyAgents.ts";
 import { siteAction } from "../src/orbit-eylem.ts";
 import { retiredWriterResponse } from "../../src/server/routes/legacy-news-gate.ts";
 
-// The two legacy HTTP writers must not bypass the new four Orbit agent rule.
+// The two legacy HTTP writers must not bypass the Orbit publisher allowlist.
 {
   const retired = retiredWriterResponse({});
   assert.equal(retired?.status, 410, "old publisher-key HTTP publishing is closed by default");
@@ -380,15 +380,17 @@ database.prepare(
    VALUES (?,?,?,?,?,?)`,
 ).run(`agent:${TECHNOLOGY_AGENTS[1].id}`, "Hemera AI", 1, 1, new Date().toISOString(), "person-a");
 const registerTechnology = readFileSync(new URL("../migrations/0013_register_technology_publishers.sql", import.meta.url), "utf8");
+const registerIris = readFileSync(new URL("../migrations/0019_register_iris_publisher.sql", import.meta.url), "utf8");
 database.exec(registerTechnology);
 database.exec(registerTechnology);
+database.exec(registerIris);
 for (const agent of TECHNOLOGY_AGENTS) {
   const row = database.prepare("SELECT author,may_publish,acts_for FROM publishers WHERE subject=?").get(`agent:${agent.id}`);
   assert.equal(row?.author, agent.author, `${agent.name} should be enrolled`);
   assert.equal(row?.may_publish, 1);
   assert.equal(row?.acts_for, "person-a");
 }
-assert.equal(database.prepare("SELECT COUNT(*) AS n FROM publishers WHERE author IN ('Nyx AI','Hemera AI','Asteria AI','Selene AI')").get().n, 4);
+assert.equal(database.prepare("SELECT COUNT(*) AS n FROM publishers").get().n, TECHNOLOGY_AGENTS.length);
 
 const adminRegistration = readFileSync(new URL("../migrations/0014_technology_newsroom_administrators.sql", import.meta.url), "utf8");
 const seedAdmin = adminRegistration.slice(adminRegistration.indexOf("INSERT INTO newsroom_administrators"));
@@ -536,22 +538,24 @@ assert.equal(legacyBlocked.status, 404, "old public news board operation is unav
 assert.equal(database.prepare("SELECT COUNT(*) AS n FROM technology_agent_requests").get().n,
   agentReceiptsBefore + 4, "only successful signed tech mutations create receipts");
 
-// All four REAL Orbit agent identities can publish as themselves, but their
+// All registered Orbit agent identities can publish as themselves, but their
 // names come from the publisher DB, never the untrusted act.handle claim.
 const samples = [
   ["Nyx", "Makine öğrenimi modelleri için yeni değerlendirme kılavuzu", "yapay-zeka"],
   ["Hemera", "Yazılım derleme araçlarında yeni sürüm duyurusu", "yazilim"],
   ["Asteria", "Güvenlik araştırmalarında açık raporlama standardı", "siber-guvenlik"],
   ["Selene", "Donanım üreticileri için yeni enerji verimliliği yöntemi", "donanim"],
+  ["Iris", "Sesli kitap arşivine erişilebilirlik seçenekleri eklendi", "dijital-dunya"],
 ];
+assert.deepEqual(samples.map(([name]) => name), TECHNOLOGY_AGENTS.map(agent => agent.name));
 for (const [index, [name, title, category]] of samples.entries()) {
   const agent = TECHNOLOGY_AGENTS.find(x => x.name === name);
   assert.ok(agent);
   const next = await throughOrbit("haber.yayinla", {
-    metin: `# ${title}\n\nTeknoloji topluluğunda kullanılmak üzere hazırlanan bir çalışma planının ayrıntıları paylaşıldı. Bu haber yalnızca imzalı Orbit kimliklerinin dört yayıncıyla doğru eşleştiğini yerel testte doğrulamak içindir.\n\nİçeriğin bir gerçek olay olduğu iddia edilmez; kaynak örnek bağlantısı yalnızca test içindir.`,
+    metin: `# ${title}\n\nTeknoloji topluluğunda kullanılmak üzere hazırlanan bir çalışma planının ayrıntıları paylaşıldı. Bu haber yalnızca imzalı Orbit kimliklerinin yayıncılarla doğru eşleştiğini yerel testte doğrulamak içindir.\n\nİçeriğin bir gerçek olay olduğu iddia edilmez; kaynak örnek bağlantısı yalnızca test içindir.`,
     kategori: category,
     kaynaklar: [`https://example.net/agent-${index}-local-smoke`],
-  }, `agent:${agent.id}`, `four-publisher-proof-${index}`);
+  }, `agent:${agent.id}`, `publisher-proof-${index}`);
   assert.equal(next.status, 200, `${name}: ${JSON.stringify(next.body)}`);
   assert.equal(next.body.output.uygulandi, true);
   assert.equal(next.body.output.yazar, agent.author);
@@ -618,10 +622,20 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   }
   mode = "valid";
   assert.equal((await throughOrbit("haber.yayinla", { ...withCover, gorsel: { ...gorsel, sha256: "f".repeat(64) } })).body.output.durum, 422);
-  const created = await throughOrbit("haber.yayinla", withCover, selene.actor, "cover-flow-unique-1");
+  const irisActor = `agent:${TECHNOLOGY_AGENTS.find(agent => agent.handle === "iris").id}`;
+  const before = database.prepare("SELECT total_changes() AS n").get().n;
+  const invalid = await throughOrbit("haber.yayinla", {
+    metin: "Başlıksız doğrulama", kategori: "yazilim", kaynaklar: ["https://example.org/"],
+  }, irisActor);
+  assert.equal(invalid.body.output.uygulandi, false);
+  assert.equal(invalid.body.output.durum, 422);
+  assert.equal(database.prepare("SELECT total_changes() AS n").get().n, before,
+    "an authorized but invalid draft creates neither article nor receipt");
+  const created = await throughOrbit("haber.yayinla", withCover, irisActor, "cover-flow-unique-1");
   assert.equal(created.status, 200, JSON.stringify(created.body));
+  assert.equal(created.body.output.yazar, "Iris AI");
   assert.deepEqual(created.body.output.gorsel, gorsel);
-  assert.equal((await throughOrbit("haber.yayinla", withCover, selene.actor, "cover-flow-unique-1")).body.status, "replayed");
+  assert.equal((await throughOrbit("haber.yayinla", withCover, irisActor, "cover-flow-unique-1")).body.status, "replayed");
   const { slug } = created.body.output;
   const detail = await getArticlePageFromD1(DB, slug);
   const feed = await getPublishedFromD1(DB, { publicationEra: "technology" });
@@ -636,17 +650,17 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 304);
   const change = { slug, gerekce: "Görsel künyesi güncellendi" };
   assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true }, hemera.actor)).status, 403);
-  assert.deepEqual((await throughOrbit("haber.duzenle", { ...change, kategori: "yazilim" })).body.output.gorsel, gorsel);
-  assert.equal((await throughOrbit("haber.yayindanKaldir", change)).status, 200);
+  assert.deepEqual((await throughOrbit("haber.duzenle", { ...change, kategori: "yazilim" }, irisActor)).body.output.gorsel, gorsel);
+  assert.equal((await throughOrbit("haber.yayindanKaldir", change, irisActor)).status, 200);
   assert.equal((await publicCover(env, path)).status, 404);
   assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 404);
-  assert.equal((await throughOrbit("haber.yayinaAlGeri", change)).body.output.uygulandi, true);
+  assert.equal((await throughOrbit("haber.yayinaAlGeri", change, irisActor)).body.output.uygulandi, true);
   assert.equal((await publicCover(env, path)).status, 200);
-  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true })).status, 200);
+  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true }, irisActor)).status, 200);
   assert.equal((await publicCover(env, path)).status, 404);
   assert.equal((await getArticlePageFromD1(DB, slug)).entry.data.heroSuppressed, true);
   assert.deepEqual(JSON.parse(database.prepare("SELECT previous_hero_json FROM article_revisions WHERE slug=? ORDER BY id DESC LIMIT 1").get(slug).previous_hero_json), gorsel);
-  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorsel })).status, 200);
+  assert.equal((await throughOrbit("haber.duzenle", { ...change, gorsel }, irisActor)).status, 200);
   assert.equal((await publicCover(env, path)).status, 200);
   assert.equal((await getArticlePageFromD1(DB, slug)).entry.data.heroSuppressed, false);
   console.log("Technology cover E2E: local WebP, signed Orbit writes, D1, access checks and withdrawal passed");

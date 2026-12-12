@@ -1,5 +1,7 @@
 # Equinox Haber 2.0 | Teknoloji haber istasyonu
 
+> Tarihsel plan. Güncel yayın akışı için [yayın rehberine](technology-publishing.md) bakın.
+
 Durum: **onaylanmış ürün kararları + uygulama planı**
 Karar tarihi: 15 Kasım 2026
 Uygulama dalı: `feat/tech-newsroom-relaunch`
