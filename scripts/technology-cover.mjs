@@ -2,13 +2,16 @@
  * No public upload endpoint, credential argument or remote source URL. */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { coverKey, isCover, validCoverBytes } from '../worker/src/technology-media.ts';
 
+const MAX_INPUT_BYTES = 16 * 1024 * 1024;
+
 export async function prepareCover(input, tur, alt, kaynak) {
-  if (!input.length || input.length > 16 * 1024 * 1024) throw new Error('Girdi en fazla 16 MiB olabilir.');
+  if (!input.length || input.length > MAX_INPUT_BYTES) throw new Error('Girdi en fazla 16 MiB olabilir.');
   const image = sharp(input, { limitInputPixels: 24_000_000, failOn: 'warning' });
   const meta = await image.metadata();
   if (!['png', 'jpeg', 'webp'].includes(meta.format) || (meta.pages ?? 1) !== 1 ||
@@ -31,9 +34,27 @@ async function stage([environment, path, kind, alt, credit, ...extra]) {
   if (!['local', 'staging', 'production'].includes(environment) || !credit || extra.length) {
     throw new Error('Kullanım: npm run --silent haber:gorsel -- local|staging|production DOSYA ai|illustration|photo "Alternatif metin" "Kaynak"');
   }
-  const source = await stat(path);
-  if (!source.isFile() || source.size > 16 * 1024 * 1024) throw new Error('En fazla 16 MiB yerel dosya gerekli.');
-  const { bytes, gorsel } = await prepareCover(await readFile(path), kind, alt, credit);
+  const input = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  let source;
+  try {
+    const info = await input.stat();
+    if (!info.isFile() || !info.size || info.size > MAX_INPUT_BYTES) {
+      throw new Error('En fazla 16 MiB yerel dosya gerekli.');
+    }
+    // Validate and read the same open file, with a bound even if it grows.
+    const buffer = Buffer.allocUnsafe(info.size + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const { bytesRead } = await input.read(buffer, offset, buffer.length - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset !== info.size) throw new Error('Görsel okuma sırasında değişti.');
+    source = buffer.subarray(0, offset);
+  } finally {
+    await input.close();
+  }
+  const { bytes, gorsel } = await prepareCover(source, kind, alt, credit);
   const staging = environment === 'staging';
   const bucket = staging ? 'haber-gorseller-staging' : 'haber-gorseller';
   const result = spawnSync(process.execPath, [
