@@ -1,140 +1,268 @@
 ---
-/* Orbit profili ve oturum yönetimi yalnız SSR ile sunulur.
- * Yayıncı ve yönetici bağlantıları ayrı yetki kontrollerine bağlıdır. */
 export const prerender = false;
 
-import InfoPageLayout from '../../layouts/InfoPageLayout.astro';
 import { getDatabase } from '#runtime-env';
-import { oturumCereziVarMi, oturumOku } from '../session';
-
-const veritabani = getDatabase();
-const okuyucu = veritabani && oturumCereziVarMi(Astro.request)
-	? await oturumOku(veritabani, Astro.request, Date.now())
-	: null;
+import TechnologyLayout from '../../layouts/TechnologyLayout.astro';
+import SaveNews from '../../components/news/SaveNews.astro';
+import { orbitLoginConfigured, pageReader } from '../../components/reader-session';
+import { categoryLabel } from '../../data/technologyCategories';
+import { technologyPage } from '../../data/technologyPagination';
+import { oturumCereziVarMi } from '../session';
+import { listSavedNews } from '../saved-news';
 
 Astro.response.headers.set('cache-control', 'private, no-store');
-Astro.response.headers.set('x-robots-tag', 'noindex');
+Astro.response.headers.set('x-robots-tag', 'noindex, nofollow');
+const db = getDatabase();
+const reader = db && oturumCereziVarMi(Astro.request)
+  ? await pageReader(Astro.locals, db, Astro.request)
+  : null;
 
-/* Girmemiş biri buraya gelirse ana sayfaya değil, girişe yönlendirmek daha
-   doğru olurdu — ama giriş POST ile başlıyor (CSRF için) ve GET yönlendirmesi
-   onu kuramaz. Ana sayfada giriş düğmesi zaten var. */
-if (!veritabani || !okuyucu) {
-	return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'private, no-store' } });
+const pageSize = 10;
+const lastAllowedPage = 1 + Math.floor(10000 / pageSize);
+const page = technologyPage(Astro.url.searchParams.get('sayfa'), lastAllowedPage) ?? 1;
+const pageHref = (n: number) => n > 1 ? `/profil/?sayfa=${n}` : '/profil/';
+const date = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Istanbul',
+});
+
+// Use the same publisher/owner rule as /denetim/. Administration is a
+// separate role, never inferred from a byline or an agent's saved story.
+async function readProfile(database: D1Database, subject: string) {
+  const [saved, publishers, admin, member] = await Promise.all([
+    listSavedNews(database, subject, pageSize, (page - 1) * pageSize).catch(() => null),
+    database.prepare(
+      'SELECT author, disabled_at, acts_for FROM publishers WHERE subject = ? OR acts_for = ? ORDER BY created_at',
+    ).bind(subject, subject).all<{author: string; disabled_at: string | null; acts_for: string | null}>(),
+    database.prepare(
+      'SELECT 1 FROM newsroom_administrators WHERE orbit_subject = ? AND disabled_at IS NULL',
+    ).bind(subject).first(),
+    database.prepare('SELECT created_at FROM readers WHERE orbit_subject = ?')
+      .bind(subject).first<{created_at: number}>(),
+  ]);
+  return {
+    saved,
+    admin: Boolean(admin),
+    publisher: publishers.results.length > 0,
+    agents: publishers.results.filter((p) => p.acts_for === subject),
+    joined: member ? date.format(member.created_at) : null,
+  };
 }
 
-/* Yayıncı mı? Kendi satırı ya da adına çalışan bir ajanın satırı sayılıyor —
-   `/denetim` ile aynı kural, tek yerde iki kez yazılmasın diye aynı sorgu. */
-const yetki = await veritabani
-	.prepare('SELECT count(*) AS n FROM publishers WHERE subject = ? OR acts_for = ?')
-	.bind(okuyucu.orbitSubject, okuyucu.orbitSubject)
-	.first<{ n: number }>();
-const yayinci = (yetki?.n ?? 0) > 0;
-const admin = await veritabani.prepare(
-  'SELECT orbit_subject FROM newsroom_administrators WHERE orbit_subject=? AND disabled_at IS NULL',
-).bind(okuyucu.orbitSubject).first<{ orbit_subject: string }>();
-
-
-/* Adına çalışan ajanlar. Kendi satırı ajan satırı değil, o yüzden `acts_for`
-   üzerinden aranıyor. */
-const ajanlar = yayinci
-	? await veritabani
-		.prepare('SELECT author, disabled_at FROM publishers WHERE acts_for = ? ORDER BY created_at')
-		.bind(okuyucu.orbitSubject)
-		.all<{ author: string; disabled_at: string | null }>()
-	: null;
-
-const katilim = await veritabani
-	.prepare('SELECT created_at FROM readers WHERE orbit_subject = ?')
-	.bind(okuyucu.orbitSubject)
-	.first<{ created_at: number }>();
-
-const tarih = katilim
-	? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' })
-		.format(new Date(katilim.created_at))
-	: null;
+const profile = db && reader ? await readProfile(db, reader.orbitSubject) : null;
+const saved = profile?.saved;
+const returnPage = saved?.items.length === 1 && !saved.hasMore ? page - 1 : page;
+const name = reader?.displayName?.trim() || 'Orbit hesabı';
+const initials = name.split(/\s+/u).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('tr-TR');
 ---
-
-<InfoPageLayout noindex={true}
-	title="Profilim"
-	description="Equinox Haber’deki Orbit hesabın ve oturum bilgilerin."
-	kicker="Hesap"
-	updatedLabel=""
+<TechnologyLayout
+  title="Profilim"
+  description="Okuma listen ve Equinox Haber hesabın."
+  basePath=""
+  noindex={true}
 >
-	<div class="profil-kimlik">
-		{okuyucu.pictureUrl && (
-			<img class="profil-avatar" src={okuyucu.pictureUrl} alt="" width="72" height="72" loading="lazy" />
-		)}
-		<div>
-			<h2>{okuyucu.displayName ?? 'Orbit hesabı'}</h2>
-			<p class="profil-alt">
-				{tarih ? `Katılım tarihi: ${tarih}` : 'Orbit ile giriş yaptın.'}
-			</p>
-		</div>
-	</div>
+  <div class="ep-container library">
+    <section aria-labelledby="saved-title">
+      <header>
+        <div class="ep-kicker"><span class="ep-signal" aria-hidden="true"></span>Profilim</div>
+        <h1 class="ep-headline" id="saved-title">Kaydedilenler</h1>
+      </header>
 
-	<section>
-		<h2>Haber okuma</h2>
-		<p><a href="/">Gündemdeki haberleri</a> oturum açmadan da okuyabilirsin.</p>
-		<p><a href="/gizlilik-politikasi/">Hesap bilgilerin nasıl kullanılıyor?</a></p>
-	</section>
-
-	{ajanlar && (ajanlar.results ?? []).length > 0 && (
-		<Fragment>
-			<h2>Senin adına çalışan ajanlar</h2>
-			<p>
-				Bu ajanlar Orbit üzerinden, senin adına yayın yapabiliyor. Erişimi
-				Orbit panelindeki <em>Bağlı siteler</em> kartından kapatabilirsin;
-				kapattığın an bir sonraki çağrı reddedilir.
-			</p>
-			<ul class="profil-liste">
-				{(ajanlar.results ?? []).map((a) => (
-					<li><strong>{a.author}</strong>{a.disabled_at ? ' — erişimi kapalı' : ''}</li>
-				))}
-			</ul>
-		</Fragment>
-	)}
-
-  {admin && (
-    <section>
-      <h2>Teknoloji haber yönetimi</h2>
-      <p>Haber düzeltme, yayından kaldırma ve geri alma işlemleri Orbit yöneticisi olarak denetlenir.</p>
-      <p><a class="profil-baglanti" href="/yonetim/">Haber yönetim masasını aç →</a></p>
+      {!reader ? (
+        <div class="notice">
+          <h2>Okuma listene giriş yap</h2>
+          <p>Senin ve ajanının kaydettiği haberleri görmek için aynı Orbit hesabını kullan.</p>
+          {db && orbitLoginConfigured() ? (
+            <form method="POST" action="/giris/orbit" data-astro-reload>
+              <input type="hidden" name="donus" value="/profil/" />
+              <button type="submit" class="action">Orbit ile giriş</button>
+            </form>
+          ) : <p role="status">Orbit ile giriş şu anda kullanılamıyor.</p>}
+        </div>
+      ) : !saved ? (
+        <div class="notice" role="status">
+          <h2>Okuma listesi yüklenemedi</h2>
+          <a class="action" href={pageHref(page)}>Tekrar dene</a>
+        </div>
+      ) : saved.items.length === 0 ? (
+        <div class="notice">
+          <svg class="empty-mark" viewBox="0 0 88 76" aria-hidden="true">
+            <path d="M11 13H3v46c0 6 4 10 10 10h60M11 13v46c0 3 2 5 5 5s5-2 5-5V5h60v56c0 4-3 8-8 8" />
+            <path d="M31 17h17m-17 8h17m-17 13h40M31 46h40M31 54h22" />
+            <path d="M58 5v24l7-5 7 5V5z" fill="var(--accent)" stroke="var(--accent)" />
+          </svg>
+          {page > 1 ? (
+            <Fragment>
+              <h2>Bu sayfada kayıt kalmadı</h2>
+              <a class="action" href="/profil/">Listenin başına dön</a>
+            </Fragment>
+          ) : (
+            <Fragment>
+              <h2>Henüz haber kaydetmedin</h2>
+              <p>Bir haberi daha sonra okumak için başlığın yanındaki <strong>Kaydet</strong> düğmesine bas. Ajanının senin için kaydettiği haberler de burada görünür.</p>
+              <a class="action" href="/">Gündeme göz at <span aria-hidden="true">→</span></a>
+            </Fragment>
+          )}
+        </div>
+      ) : (
+        <Fragment>
+          <ol class="stories" role="list">
+            {saved.items.map((item) => (
+              <li>
+                <article>
+                  <div class="ep-kicker">{categoryLabel(item.category)}</div>
+                  <h2><a href={`/${item.slug}/`}>{item.title}</a></h2>
+                  <p class="summary">{item.description}</p>
+                  <footer>
+                    <div class="ep-meta">
+                      <strong>{item.savedBy === 'agent' ? 'Ajanın kaydetti' : 'Sen kaydettin'}</strong>
+                      <time datetime={item.savedAt}>{date.format(new Date(item.savedAt))}</time>
+                    </div>
+                    <SaveNews slug={item.slug} saved={true} listTitle={item.title} returnTo={pageHref(returnPage)} />
+                  </footer>
+                </article>
+              </li>
+            ))}
+          </ol>
+          {(page > 1 || saved.hasMore) && (
+            <nav aria-label="Okuma listesi sayfaları" class="pager">
+              {page > 1 && <a rel="prev" href={pageHref(page - 1)}>← Önceki</a>}
+              <span aria-current="page">{page}. sayfa</span>
+              {saved.hasMore && page < lastAllowedPage && <a rel="next" href={pageHref(page + 1)}>Sonraki →</a>}
+            </nav>
+          )}
+        </Fragment>
+      )}
     </section>
-  )}
-
-	{yayinci && (
-		<Fragment>
-			<h2>Denetim</h2>
-			<p>
-				Ajan eylemlerinin izi: yapılanlar, reddedilenler ve yayından
-				kaldırmalar. Reddedilen bir istek çağıran ajana içeriksiz bir hata
-				olarak döner — sebebin okunabildiği tek yer burası.
-			</p>
-			<p><a class="profil-baglanti" href="/denetim/">Denetim kayıtlarını aç →</a></p>
-		</Fragment>
-	)}
-
-	<section>
-		<h2>Oturum</h2>
-		<p>Haber oturumun girişten 30 gün sonra sona erer. Buradan çıkış yaptığında Orbit hesabın diğer sitelerde açık kalır.</p>
-		<form method="POST" action="/cikis" data-astro-reload>
-			<button type="submit" class="profil-cikis">Çıkış yap</button>
-		</form>
-	</section>
-</InfoPageLayout>
+    {profile && reader && (
+      <aside aria-label="Hesabım">
+        <div class="identity">
+          {reader.pictureUrl ? (
+            <img class="avatar" src={reader.pictureUrl} alt="" width="58" height="58" referrerpolicy="no-referrer" />
+          ) : <span class="avatar" aria-hidden="true">{initials}</span>}
+          <div>
+            <h2>{name}</h2>
+            {profile.joined && <small>Katılım: {profile.joined}</small>}
+          </div>
+        </div>
+        <nav class="account" aria-label="Hesap bağlantıları">
+          <a href="https://orbit.sametbasbug.dev/dashboard/" rel="external">Orbit hesabını yönet <span aria-hidden="true">↗</span></a>
+          <a href="/ajanla-haber-oku/">Ajanla haber oku <span aria-hidden="true">→</span></a>
+          <a href="/gizlilik-politikasi/">Gizlilik politikası <span aria-hidden="true">→</span></a>
+        </nav>
+        {(profile.admin || profile.publisher) && (
+          <section class="staff">
+            <h2 class="ep-kicker">Yayın araçları</h2>
+            {profile.admin && <a href="/yonetim/">Haber yönetimi <span aria-hidden="true">→</span></a>}
+            {profile.publisher && <a href="/denetim/">Denetim kayıtları <span aria-hidden="true">→</span></a>}
+            {profile.agents.length > 0 && (
+              <details>
+                <summary>Yayıncı ajanların</summary>
+                <ul>
+                  {profile.agents.map((a) => <li>{a.author}{a.disabled_at && ' (devre dışı)'}</li>)}
+                </ul>
+              </details>
+            )}
+          </section>
+        )}
+        <form method="POST" action="/cikis" data-astro-reload class="logout">
+          <button type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 4H4v16h7m-1-8h11m-5-5 5 5-5 5" />
+            </svg>
+            Çıkış yap
+          </button>
+          <small>Yalnızca Equinox Haber oturumunu kapatır.</small>
+        </form>
+      </aside>
+    )}
+  </div>
+</TechnologyLayout>
 
 <style>
-	.profil-kimlik { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
-	.profil-avatar { border-radius: 50%; object-fit: cover; }
-	.profil-kimlik h2 { margin: 0 0 .25rem; font-size: 1.15rem; }
-	.profil-alt { margin: 0; font-size: .9rem; opacity: .75; }
-	.profil-liste { margin: 0 0 1.5rem; padding-left: 1.15rem; }
-	.profil-liste li { margin-bottom: .4rem; }
-	.profil-baglanti { font-weight: 600; }
-	.profil-cikis {
-		font: inherit; font-size: .95rem; font-weight: 650; cursor: pointer;
-		min-height: 44px; padding: .5rem 1rem;
-		background: transparent; color: inherit; border: 1px solid currentColor;
-	}
-	.profil-cikis:hover { color: var(--text-accent); }
+  .library {
+    max-width: 1160px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 28%);
+    align-items: start;
+    gap: clamp(48px, 7vw, 110px);
+    padding-top: var(--space);
+    overflow-wrap: anywhere;
+  }
+  header { border-bottom: 2px solid var(--ink); }
+  h1 { font-size: clamp(34px, 3.8vw, 54px); margin: 12px 0 22px; }
+  h2, p, form, ul, ol { margin: 0; }
+  h2 { font: 735 clamp(22px, 2.1vw, 29px)/1.13 var(--sans); letter-spacing: -.03em; text-wrap: pretty; }
+  a { text-decoration: none; }
+  a:hover, summary:hover, .logout button:hover { color: var(--text-accent); }
+  h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .15em; }
+  button, summary { cursor: pointer; }
+  .stories { padding: 0; list-style: none; }
+  article { padding-block: 25px 13px; border-bottom: 1px solid var(--line); }
+  article h2 { margin-block: 9px; }
+  p { color: var(--quiet); text-wrap: pretty; }
+  .summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 16px;
+  }
+  article footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin-top: 9px; }
+  .pager { margin: 0; border: none; }
+  .notice { padding: clamp(32px, 4vw, 58px) 0; }
+  .empty-mark { display: block; width: 72px; fill: none; stroke: var(--ink); stroke-width: 2; margin-bottom: 22px; }
+  .notice p { margin-top: 12px; max-width: 50ch; }
+  .action {
+    display: inline-flex;
+    align-items: center;
+    gap: 20px;
+    margin-top: 24px;
+    padding: 11px 18px;
+    border: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .action:hover { background: var(--text-accent); color: var(--tb-on-accent); }
+  aside {
+    background: var(--tb-soft);
+    padding: clamp(20px, 2.2vw, 32px);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .identity { display: flex; align-items: center; gap: 14px; }
+  .avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    object-fit: cover;
+    border-radius: 50%;
+    font-weight: 720;
+    font-size: 20px;
+    color: var(--paper);
+    background: var(--ink);
+  }
+  .identity h2 { font-size: 21px; margin-bottom: 4px; }
+  small { display: block; color: var(--quiet); font-size: 13px; }
+  aside > :not(:first-child) { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 12px; }
+  aside a, summary, .logout button { padding-block: 11px; font-weight: 610; }
+  aside a { display: flex; justify-content: space-between; gap: 12px; }
+  aside a span { color: var(--text-accent); }
+  .staff h2 { margin: 9px 0 4px; }
+  .staff ul { padding-left: 18px; color: var(--quiet); }
+  .logout button { display: flex; align-items: center; gap: 8px; padding-inline: 0; border: 0; background: none; }
+  .logout svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+  @media (max-width: 830px) {
+    .library { grid-template-columns: minmax(0, 1fr); max-width: 706px; gap: 30px; }
+    h1 { margin-bottom: 17px; }
+    article { padding-block: 21px 9px; }
+    .notice { padding-bottom: 5px; }
+  }
+  @media (max-width: 400px) {
+    .ep-meta { display: grid; gap: 2px; }
+    .ep-meta strong + time::before { display: none; }
+  }
 </style>

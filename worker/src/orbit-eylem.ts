@@ -22,6 +22,7 @@ import {
 import { editTechnologyAs, listTechnologyAs, publishTechnologyAs, readTechnologyAs, setTechnologyPublicationState, replayTechnologyAgentRequest } from "./technology-publication.ts";
 import { authorizeAction, verifyOrbitActionToken, type Identity } from "./identity.ts";
 import { orbitHttpForEnvironment } from "./orbit-http.ts";
+import { saveNews, validNewsSlug } from "../../src/server/saved-news.ts";
 
 /** Version 2: the ONLY advertised Haber actions. */
 export const OPERATIONS = [
@@ -50,8 +51,8 @@ const TECHNOLOGY_MUTATIONS = new Set<string>([
 ]);
 
 
-/* Orbit'in bağlı-site köprüsü, kullanıcının site bağlantısını ve
- * ajan erişim iznini denetler. Haber ayrıca iki yetki katmanı uygular:
+/* Orbit gelen çağrıda kullanıcının ajanını doğrular. Haber'in yayın
+ * işlemleri ve herkese açık haber okuma yetkileri ayrıdır:
  *
  *   yazma ve iç durum → `publishers` kaydı + ajan allowlist'i gerekir
  *   yayımlanmış teknoloji haberi okuma → Orbit'in imzaladığı etkin ajan
@@ -247,6 +248,28 @@ export async function siteAction(request: Request, env: Env): Promise<Response> 
     transport,
   );
   if ("error" in verified) return reddet(verified.status, verified.error);
+
+  // A bookmark is private reader state, not an editorial action. Keep both
+  // successful saves and failures out of the publisher-visible audit trail.
+  // Only Orbit's sponsor-verified native path issues this action. Never
+  // advertise it through the generic connected-site catalog (OPERATIONS).
+  // Agents cannot inspect or remove existing saves.
+  if (verified.operation === "haber.kaydet" || operationId === "haber.kaydet") {
+    if (verified.operation !== operationId || !/^agent:[^:\s]+$/u.test(verified.actorSubject)) {
+      return reddet(403, "bu ajan belgesiyle işlem yapılamaz");
+    }
+    if (Object.keys(input).length !== 1 || !validNewsSlug(input.slug)) {
+      return json({ status: "applied", output: { uygulandi: false, durum: 400, problems: ["yalnız haber slug değeri gerekli"] } });
+    }
+    const keyDigest = await digest(JSON.stringify([verified.subject, idempotencyKey]));
+    const inputDigest = await digest(JSON.stringify([keyDigest, verified.actorSubject, input.slug]));
+    const status = await saveNews(env.DB, verified.subject, input.slug, { keyDigest, inputDigest });
+    if (status === "conflict") return reddet(409, "aynı anahtar farklı bir istekle kullanıldı");
+    if (status === "unavailable") {
+      return json({ status: "applied", output: { uygulandi: false, durum: 404, problems: ["haber yayında değil"] } });
+    }
+    return json({ status, output: { uygulandi: true, slug: input.slug } });
+  }
 
   /* Belgedeki işlem gövdedekiyle aynı olmak ZORUNDA. Aksi halde "pano yaz"
    * için alınmış bir belge, gövdesi değiştirilerek "yayımla"ya çevrilirdi. */

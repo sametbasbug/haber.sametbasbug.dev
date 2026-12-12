@@ -69,7 +69,7 @@ const TTL_SECONDS = 60;
 const STALE_SECONDS = 300;
 // The render format can change without an article or content_version update.
 // Keep HTML rendered by the former site out of the redesigned site's cache.
-const RENDER_CACHE_VERSION = 'visual-newsroom-4';
+const RENDER_CACHE_VERSION = 'visual-newsroom-5';
 
 const ordinaryRequest = async (
   context: Parameters<MiddlewareHandler>[0],
@@ -91,7 +91,7 @@ const ordinaryRequest = async (
 	/* Yalnız GET önbelleklenir. POST /api/publish önbelleğe girerse yayın
 	   isteği ikinci kez gönderildiğinde gerçekte hiç çalışmadan "başarılı"
 	   cevabı dönerdi. */
-	if (!cache || context.request.method !== 'GET') return next();
+	if (!cache || !['GET', 'HEAD'].includes(context.request.method)) return next();
 
 	/* GİRİŞ YAPMIŞ İSTEK ÖNBELLEĞE HİÇ UĞRAMAZ.
 	 *
@@ -116,12 +116,13 @@ const ordinaryRequest = async (
 
 	/* Giriş akışının adresleri: çerez henüz yokken de önbelleğe girmemeliler.
 	   `/giris/orbit/donus` tek kullanımlık bir kod taşıyor. */
-	if (GIRIS_YOLLARI.some((yol) => yolAdi.startsWith(yol))) {
+	if (yol === 'profil' || yol === 'kaydedilenler' || GIRIS_YOLLARI.some((yol) => yolAdi.startsWith(yol))) {
 		const akis = await next();
 		akis.headers.set('cache-control', 'private, no-store');
 		return akis;
 	}
 
+	if (context.request.method === 'HEAD') return next();
 	const version = await contentVersion();
 	const key = versionedKey(context.request, version);
 

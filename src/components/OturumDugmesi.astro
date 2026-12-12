@@ -1,15 +1,15 @@
 ---
 /* Giriş isteğe bağlıdır. Anonim ziyaretçi için oturum sorgusu, hiçbir
  * ziyaretçi için sayfa yüklenirken Orbit bağlantısı gerekmez. */
-import { getDatabase, getWorkerEnv } from '#runtime-env';
-import { oturumCereziVarMi, oturumOku } from '../server/session';
+import { getDatabase } from '#runtime-env';
+import { oturumCereziVarMi } from '../server/session';
+import { orbitLoginConfigured, pageReader } from './reader-session';
 
 const veritabani = getDatabase();
 const okuyucu = veritabani && oturumCereziVarMi(Astro.request)
-  ? await oturumOku(veritabani, Astro.request, Date.now())
+  ? await pageReader(Astro.locals, veritabani, Astro.request)
   : null;
-const env = veritabani && !okuyucu ? getWorkerEnv() : null;
-const girisAcik = Boolean(env?.ORBIT_ISSUER && env.ORBIT_CLIENT_ID && env.ORBIT_CLIENT_SECRET);
+const girisAcik = veritabani && !okuyucu && orbitLoginConfigured();
 
 // Keep the reading position, not arbitrary query parameters or an OAuth error.
 const sayfa = Astro.url.searchParams.get('sayfa');

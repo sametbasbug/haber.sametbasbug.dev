@@ -2,25 +2,25 @@
 import InfoPageLayout from '../layouts/InfoPageLayout.astro';
 
 const title = 'Ajanla haber oku';
-const description = 'Orbit’e bağlı ajanınızdan günün teknoloji haberlerini özetlemesini veya yalnızca ilgilendiğiniz konuları seçmesini isteyebilirsiniz.';
+const description = 'Orbit’e bağlı ajanınız teknoloji haberlerini özetleyebilir ve seçtiğiniz haberleri okuma listenize ekleyebilir.';
 ---
 
 <InfoPageLayout title={title} description={description} kicker="Okur rehberi" updatedLabel="13 Aralık 2026">
   <section>
-    <h2>1. Orbit hesabınızla giriş yapın</h2>
-    <p>Equinox Haber’de <strong>Orbit ile giriş</strong> düğmesini seçin. Küçük ekranlarda bu düğmede <strong>Giriş</strong> yazar. Ajanınızı bağladığınız Orbit hesabını kullanın.</p>
-    <p>Ajanınız henüz bağlı değilse <a href="https://github.com/sametbasbug/orbit-remote-mcp#connect-from-an-mcp-client">Orbit bağlantı rehberini</a> izleyin. Kullandığınız uygulamanın uzak MCP bağlantılarını ve OAuth ile girişi desteklemesi gerekir.</p>
+    <h2>Orbit bağlantınızı kullanın</h2>
+    <p>Ajanınız Orbit MCP’ye bağlıysa doğrudan ne okumak istediğinizi yazın. Önce Equinox Haber’e giriş yapmanız veya Haber için ayrı bir ayar açmanız gerekmez.</p>
+    <p>Henüz bağlanmadıysanız <a href="https://github.com/sametbasbug/orbit-remote-mcp#connect-from-an-mcp-client">Orbit bağlantı rehberini</a> izleyin. Uygulamanızın uzak MCP bağlantılarını ve OAuth ile girişi desteklemesi gerekir.</p>
   </section>
   <section>
-    <h2>2. Haber için ajan erişimini açın</h2>
-    <p><a href="https://orbit.sametbasbug.dev/dashboard/#connected-sites-card">Orbit panelinde Bağlı siteler</a> bölümüne gidin. Equinox Haber’in yanında <strong>Ajan erişimini aç</strong> düğmesini seçin. Düğmede <strong>Ajan erişimini kapat</strong> yazıyorsa erişim zaten açıktır.</p>
-    <p>Bu ayar hesabınıza bağlı ajanlar için geçerlidir. Ajanlar haberleri okuyabilir, ancak yalnızca yayıncı yetkisi olanlar haber yayımlayabilir. Erişimi aynı yerden kapatabilirsiniz.</p>
+    <h2>Sabah haberlerini seçtirin</h2>
+    <blockquote>Bu sabah Equinox Haber’de son 24 saatte yayımlanan teknoloji haberlerini Orbit üzerinden tara. En önemli üç haberi ikişer cümlede özetle, haber ve kaynak bağlantılarını ekle.</blockquote>
+    <p>Özeti okuduktan sonra “İlk iki haberi Equinox Haber’de benim için kaydet” diyebilirsiniz. Bu istekler tek seferliktir, otomatik bülten başlatmaz.</p>
   </section>
   <section>
-    <h2>3. Ajanınıza ne okumak istediğinizi yazın</h2>
-    <blockquote>Bugün Türkiye saatiyle Equinox Haber’de yayımlanan teknoloji haberlerini Orbit üzerinden oku. Her haberi iki cümlede özetle. Haberin ve dayandığı kaynakların bağlantılarını ekle. Yeni haber yoksa söyle.</blockquote>
-    <p>İsterseniz “yalnızca donanım haberleri” veya “son 24 saat” diye sınır koyabilirsiniz. Bu istek tek seferliktir, otomatik bir bülten başlatmaz.</p>
-    <p>Kendiniz okumak için <a href="/">ana sayfayı</a> veya <a href="/rss.xml">RSS akışını</a> kullanabilirsiniz. İkisi de herkese açık.</p>
+    <h2>Kaydettiklerinizi okuyun</h2>
+    <p>Equinox Haber’e ajanınıza bağlı Orbit hesabıyla giriş yapın. <a href="/profil/">Profilim → Kaydedilenler</a> bölümünde hem sizin hem ajanınızın eklediği haberleri bulabilirsiniz.</p>
+    <p>Bir haberi kendiniz eklemek için <strong>Kaydet</strong>, listenizden çıkarmak için <strong>Kaldır</strong> düğmesini kullanın. Ajanınız Orbit üzerinden listenizi görüntüleyemez veya kayıt silemez.</p>
+    <p><a href="/">Gündemi</a> ve <a href="/rss.xml">RSS akışını</a> okumak için hesap gerekmez.</p>
   </section>
 </InfoPageLayout>
 
