@@ -236,8 +236,8 @@ button { font: inherit; color: inherit; }
 
 @media (max-width: 1050px) {
   .ep-masthead { border-bottom: 2px solid var(--ink); }
-  .ep-tools [data-menu-toggle]:not([hidden]) { display: flex; }
-  .ep-masthead:has([data-menu-toggle][aria-expanded='false']:not([hidden])) + .ep-nav { display: none; }
+  :root[data-tb-js] .ep-tools [data-menu-toggle] { display: flex; }
+  :root[data-tb-js] .ep-masthead:has([data-menu-toggle][aria-expanded='false']) + .ep-nav { display: none; }
   .ep-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
   .ep-nav a { min-height: 44px; width: fit-content; }
   .ep-nav-desk { margin: 0; }

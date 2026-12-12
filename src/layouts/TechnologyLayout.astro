@@ -74,6 +74,9 @@ const structuredData = article ? JSON.stringify({
         // Run in <head>, before styles paint. A saved dark preference must
         // never briefly render the article on a light background.
         const root = document.documentElement;
+        // Collapse mobile navigation before the first paint. Without JS,
+        // keep the links visible instead of showing an inert menu button.
+        root.dataset.tbJs = '';
         try {
           const saved = localStorage.getItem('equinox-haber-theme');
           if (saved === 'light' || saved === 'dark') root.dataset.tbTheme = saved;
@@ -117,7 +120,7 @@ const structuredData = article ? JSON.stringify({
               <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M20 4l-3 3M7 17l-3 3"/>
             </svg>
           </button>
-          <button type="button" data-menu-toggle hidden aria-label="Haber menüsü" aria-expanded="false" aria-controls="ep-menu">
+          <button type="button" data-menu-toggle aria-label="Haber menüsü" aria-expanded="false" aria-controls="ep-menu">
             <svg viewBox="0 0 24 24" class="ep-open" aria-hidden="true"><path d="M2 8H22M2 16H22"/></svg>
             <svg viewBox="0 0 24 24" class="ep-close" aria-hidden="true"><path d="M4 4l16 16M4 20 20 4"/></svg>
           </button>
@@ -176,7 +179,6 @@ const structuredData = article ? JSON.stringify({
         });
         const menuToggle = document.querySelector('[data-menu-toggle]');
         if (menuToggle) {
-          menuToggle.hidden = false;
           const expanded = () => menuToggle.getAttribute('aria-expanded') === 'true';
           menuToggle.addEventListener('click', () => {
             menuToggle.setAttribute('aria-expanded', String(!expanded()));
