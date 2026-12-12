@@ -8,6 +8,9 @@ interface Props {
 }
 
 import '../styles/technology.css';
+import archivoLatin from '../assets/fonts/archivo-latin-standard-normal.woff2?url';
+import archivoLatinExt from '../assets/fonts/archivo-latin-ext-standard-normal.woff2?url';
+import plexMonoLatin from '../assets/fonts/ibm-plex-mono-latin-500-normal.woff2?url';
 import { technologyCategories } from '../data/technologyCategories';
 
 const { title, description, noindex = true, basePath = '/yeni', article } = Astro.props;
@@ -48,6 +51,11 @@ const structuredData = article ? JSON.stringify({
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title} | Equinox Haber</title>
+    <!-- Load both Turkish text subsets before the first layout. If the fonts
+         arrive late, font-display: optional keeps that page's metrics stable. -->
+    <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={archivoLatinExt} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={plexMonoLatin} as="font" type="font/woff2" crossorigin />
     <meta name="description" content={description} />
     <meta name="robots" content={noindex || stageBuild ? 'noindex, nofollow' : 'index, follow'} />
     <link rel="canonical" href={canonicalUrl} />
@@ -78,15 +86,17 @@ const structuredData = article ? JSON.stringify({
       })();
     </script>
     {structuredData && <script is:inline type="application/ld+json" set:html={structuredData} />}
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <a href="#ana-icerik" class="tb-skip">Ana içeriğe geç</a>
     <header class="ep-header ep-container">
       <div class="ep-masthead">
         <a class="ep-wordmark" href={`${basePath}/`} aria-label="Equinox Haber ana sayfa">
-          <svg viewBox="0 0 58 58" aria-hidden="true">
-            <path d="M1 27A28 28 0 0 1 57 27Z M1 31H57A28 28 0 0 1 56.05 36H1.95Z M3.6 40H54.4A28 28 0 0 1 51.35 45H6.65Z M10.4 49H47.6A28 28 0 0 1 10.4 49Z"/>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M28 2a26 26 0 1 0 0 52V2ZM36 10a26 26 0 1 1 0 52V50a14 14 0 1 0 0-28Z"/>
           </svg>
           Equinox<span>Haber</span>
         </a>
