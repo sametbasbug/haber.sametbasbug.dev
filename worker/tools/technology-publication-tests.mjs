@@ -9,6 +9,7 @@ import { bodyMarkdown } from "../src/index.ts";
 
 import { TECHNOLOGY_AGENTS } from "../../src/data/technologyAgents.ts";
 import { siteAction } from "../src/orbit-eylem.ts";
+import { isNewsSaved, listSavedNews, removeSavedNews, saveNews } from "../../src/server/saved-news.ts";
 import { retiredWriterResponse } from "../../src/server/routes/legacy-news-gate.ts";
 
 // The two legacy HTTP writers must not bypass the Orbit publisher allowlist.
@@ -84,7 +85,10 @@ const DB = {
         return {
           async first() { return stmt.get(...params) ?? null; },
           async all() { return { results: stmt.all(...params) }; },
-          async run() { return stmt.run(...params); },
+          async run() {
+            if (/^SELECT /iu.test(sql.trim())) return { results: stmt.all(...params) };
+            return { meta: stmt.run(...params), results: [] };
+          },
         };
       },
     };
@@ -476,6 +480,61 @@ r = await throughOrbit("haber.yayinla", {
   ...orbitArticle, kaynaklar: ["https://example.com/third"],
 }, "agent:unlisted");
 assert.equal(r.status, 403, "yetkisiz Orbit ajanı haber yayımlayamaz");
+
+// Reader state is not newsroom state. Test both identities against the same
+// migrated database and real, locally signed Orbit action entry point.
+{
+  const subject = "person-reader";
+  const slug = story.slug;
+  const next = firstPage.haberler[0].slug;
+  const save = (key, input = { slug }) => throughOrbit("haber.kaydet", input, "agent:unlisted", key);
+  const auditCount = () => database.prepare("SELECT COUNT(*) AS n FROM orbit_action_log").get().n;
+  const before = auditCount();
+  const tries = await Promise.all([save("first-save"), save("first-save")]);
+  assert.deepEqual(tries.map(result => result.body.status).sort(), ["applied", "replayed"]);
+  for (const result of tries) assert.deepEqual(result.body.output, { uygulandi: true, slug });
+  assert.equal(database.prepare("SELECT COUNT(*) AS n FROM readers").get().n, 0,
+    "an agent save before first sign-in must not create a reader");
+  assert.equal(auditCount(), before, "private saves must not appear on the publisher audit page");
+  const saved = (await listSavedNews(DB, subject)).items[0];
+  assert.equal(saved.slug, slug);
+  assert.equal(saved.savedBy, "agent");
+  assert.equal(saved.title, story.baslik);
+  assert.equal(saved.publishedAt, story.yayinTarihi);
+  assert.equal(await isNewsSaved(DB, "person-a", slug), false);
+  assert.deepEqual(await listSavedNews(DB, "person-a"), { items: [], hasMore: false });
+  assert.equal((await save("first-save", { slug: next })).status, 409);
+  assert.equal((await save("invalid", { slug: next, subject: "person-a" })).body.output.uygulandi, false);
+  assert.equal((await save("unavailable", { slug: "not-published" })).body.output.durum, 404);
+  assert.equal(await isNewsSaved(DB, subject, next), false);
+  assert.equal((await save("new-intent")).body.status, "applied");
+  await saveNews(DB, subject, slug);
+  assert.deepEqual((await listSavedNews(DB, subject)).items, [saved],
+    "duplicates keep original time and provenance");
+  await saveNews(DB, subject, next);
+  assert.deepEqual((await save("existing-reader-save", { slug: next })).body.output,
+    { uygulandi: true, slug: next }, "agent response must not expose existing reader activity");
+  const first = await listSavedNews(DB, subject, 1, 0);
+  const second = await listSavedNews(DB, subject, 1, 1);
+  assert.equal(first.hasMore, true);
+  assert.equal(second.hasMore, false);
+  assert.notEqual(first.items[0].slug, second.items[0].slug);
+  assert.equal([...first.items, ...second.items].find(item => item.slug === next).savedBy, "reader");
+  await removeSavedNews(DB, "person-a", slug);
+  assert.equal(await isNewsSaved(DB, subject, slug), true);
+  await removeSavedNews(DB, subject, slug);
+  assert.equal((await save("first-save")).body.status, "replayed");
+  assert.equal(await isNewsSaved(DB, subject, slug), false, "transport replay must not undo removal");
+  database.prepare("UPDATE articles SET is_draft=1 WHERE slug=?").run(next);
+  assert.deepEqual(await listSavedNews(DB, subject), { items: [], hasMore: false });
+  assert.equal(await isNewsSaved(DB, subject, next), false);
+  assert.equal((await save("withdrawn", { slug: next })).body.output.durum, 404);
+  database.prepare("UPDATE articles SET is_draft=0 WHERE slug=?").run(next);
+  assert.equal(await isNewsSaved(DB, subject, next), true);
+  database.prepare("INSERT INTO readers (id,orbit_subject,created_at,last_seen_at) VALUES ('r',?,1,1)").run(subject);
+  database.prepare("DELETE FROM readers WHERE id='r'").run();
+  assert.deepEqual(await listSavedNews(DB, subject), { items: [], hasMore: false });
+}
 
 // Signed Orbit action idempotency is atomic with the D1 article mutation.
 const concurrentArticle = {
