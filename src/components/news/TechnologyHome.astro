@@ -3,20 +3,24 @@ import { getPublishedEquinoxHaber, formatNewsDate } from '../../data/equinoxHabe
 import { categoryLabel } from '../../data/technologyCategories';
 import { storyImage } from '../../data/storyImage';
 import TechnologyCard from './TechnologyCard.astro';
+import { TECHNOLOGY_HOME_PAGE_SIZE, technologyPageLinks } from '../../data/technologyPagination';
 
 interface Props {
   basePath?: string;
-  currentPage?: number;
+  currentPage: number;
+  lastPage: number;
 }
 
-const { basePath = '', currentPage = 1 } = Astro.props;
-const raw = await getPublishedEquinoxHaber({
-  publicationEra: 'technology', limit: 51, offset: (currentPage - 1) * 50,
+const { basePath = '', currentPage, lastPage } = Astro.props;
+const entries = await getPublishedEquinoxHaber({
+  publicationEra: 'technology',
+  limit: TECHNOLOGY_HOME_PAGE_SIZE,
+  offset: (currentPage - 1) * TECHNOLOGY_HOME_PAGE_SIZE,
   includeTags: false, includeSources: false,
 });
-const [lead, ...rest] = raw.slice(0, 50);
-const hasNext = raw.length > 50;
-const home = `${basePath}/`;
+const lead = currentPage === 1 ? entries[0] : undefined;
+const rest = lead ? entries.slice(1) : entries;
+const href = (page: number) => `${basePath}/${page === 1 ? '' : `?sayfa=${page}`}`;
 const image = lead && storyImage(lead);
 ---
 <div class="ep-container">
@@ -45,7 +49,7 @@ const image = lead && storyImage(lead);
         </figure>
       )}
     </article>
-  ) : (
+  ) : entries.length === 0 && (
     <div class="empty-stream" role="status">
       <h1>Son haberler</h1>
       <p>Şu anda yayımlanmış bir haber bulunmuyor.</p>
@@ -53,22 +57,49 @@ const image = lead && storyImage(lead);
   )}
   {rest.length > 0 && (
     <section aria-labelledby="ep-recent">
-      <h2 class="ep-section" id="ep-recent">Son haberler</h2>
+      {lead ? <h2 class="ep-section" id="ep-recent">Son haberler</h2> : (
+        <h1 class="ep-headline stream-title" id="ep-recent">Son haberler</h1>
+      )}
       <div class="ep-card-grid">
         {rest.map((entry) => <TechnologyCard entry={entry} basePath={basePath} />)}
       </div>
     </section>
   )}
-  {(currentPage > 1 || hasNext) && (
-    <nav class="pager" aria-label="Haber sayfaları">
-      {currentPage > 1 ? <a href={currentPage === 2 ? home : home + '?sayfa=' + (currentPage - 1)}>← Daha yeni</a> : <span />}
-      <span>{currentPage}. sayfa</span>
-      {hasNext ? <a href={home + '?sayfa=' + (currentPage + 1)}>Daha eski →</a> : <span />}
+  {lastPage > 1 && (
+    <nav class="pager home-pager" aria-label="Haber sayfaları">
+      {currentPage > 1 ? <a rel="prev" href={href(currentPage - 1)}>← Daha yeni</a> : <span />}
+      <ul class="page-numbers">
+        {technologyPageLinks(currentPage, lastPage).map((page) => (
+          <li>
+            {page === 'gap' ? <span class="gap" aria-hidden="true">…</span>
+              : page === currentPage ? <span class="page-number" aria-label={`Sayfa ${page}`} aria-current="page">{page}</span>
+              : <a class="page-number" href={href(page)} aria-label={`Sayfa ${page}`}>{page}</a>}
+          </li>
+        ))}
+      </ul>
+      {currentPage < lastPage ? <a rel="next" href={href(currentPage + 1)}>Daha eski →</a> : <span />}
     </nav>
   )}
 </div>
 
 <style>
+  .stream-title { margin-block: var(--space) 24px; }
+  .home-pager { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; }
+  .home-pager > :last-child { justify-self: end; }
+  .home-pager > a { display: flex; align-items: center; min-height: 44px; white-space: nowrap; }
+  .page-numbers { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 0; margin: 0; list-style: none; }
+  .page-numbers .page-number {
+    display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 8px;
+    border: 1px solid var(--line); font-family: var(--mono); text-decoration: none;
+  }
+  .page-numbers .page-number[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .page-numbers a:hover { border-color: var(--text-accent); text-decoration: underline; }
+  .page-numbers .gap { display: grid; place-items: center; min-height: 44px; padding-inline: 3px; }
+  @media (max-width: 640px) {
+    .home-pager { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+    .home-pager .page-numbers { grid-column: 1 / -1; grid-row: 1; }
+  }
+
   .lead-story {
     position: relative; display: grid;
     grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: var(--space);

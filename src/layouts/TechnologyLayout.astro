@@ -4,6 +4,7 @@ interface Props {
   description: string;
   noindex?: boolean;
   basePath?: string;
+  paginationPage?: number;
   article?: { author: string; datePublished: string; dateModified: string; section: string; authorProfile?: string; image?: string; imageAlt?: string };
 }
 
@@ -14,7 +15,7 @@ import archivoLatinExt from '../assets/fonts/archivo-latin-ext-standard-normal.w
 import plexMonoLatin from '../assets/fonts/ibm-plex-mono-latin-500-normal.woff2?url';
 import { technologyCategories } from '../data/technologyCategories';
 
-const { title, description, noindex = true, basePath = '/yeni', article } = Astro.props;
+const { title, description, noindex = true, basePath = '/yeni', paginationPage, article } = Astro.props;
 const now = new Date();
 const timeZone = 'Europe/Istanbul';
 const editionISO = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(now);
@@ -26,7 +27,9 @@ const weekday = new Intl.DateTimeFormat('tr-TR', { timeZone, weekday: 'long' }).
 const stageBuild = import.meta.env.PUBLIC_HABER_STAGING === 'true';
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
 const pageParam = Astro.url.searchParams.get('sayfa');
-if (pageParam && /^[1-9][0-9]*$/u.test(pageParam) && Number(pageParam) > 1
+if (paginationPage !== undefined && paginationPage > 1) {
+  canonical.searchParams.set('sayfa', String(paginationPage));
+} else if (pageParam && /^[1-9][0-9]*$/u.test(pageParam) && Number(pageParam) > 1
   && Number(pageParam) <= 200) canonical.searchParams.set('sayfa', String(Number(pageParam)));
 const canonicalUrl = canonical.toString();
 const articleImage = article?.image ? new URL(article.image, canonicalUrl).href : null;
