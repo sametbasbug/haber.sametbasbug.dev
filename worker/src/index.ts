@@ -146,10 +146,7 @@ export function bodyMarkdown(body: string, sources: { name: string; url: string 
     body.trim(), "", "## Kaynaklar", "",
     `- Ana kaynak: [${primary.name}](${primary.url})`,
   ];
-  if (supporting.length > 0) {
-    parts.push("", "## Ek kaynaklar", "");
-    for (const source of supporting) parts.push(`- [${source.name}](${source.url})`);
-  }
+  for (const source of supporting) parts.push(`- [${source.name}](${source.url})`);
   /* Sonda boş satır bırakılmıyor: `body_md` Astro'nun `entry.body`'siyle aynı
      biçimde saklanmalı (kırpılmış), yoksa RSS'in `content:encoded` alanı
      arşivden gelen haberle yeni yayımlanan haber arasında ayrışır. */

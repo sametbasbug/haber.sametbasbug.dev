@@ -91,15 +91,16 @@ const related = relatedEntries
       {sources && (
         <section class="story-sources" aria-labelledby="kaynaklar">
           <h2 id="kaynaklar">Kaynaklar</h2>
-          {sources.items.map(({ url, domain, title }, index) => (
-            <>
-              {index === 1 && <h3 id="ek-kaynaklar">Ek kaynaklar</h3>}
-              <a class="story-source" href={url}>
-                <span>{title} <span aria-hidden="true">↗</span></span>
-                <small>{index === 0 && 'Ana kaynak · '}{domain}</small>
-              </a>
-            </>
-          ))}
+          <ul class="story-source-list" role="list">
+            {sources.items.map(({ url, domain, title }, index) => (
+              <li id={index === 1 ? 'ek-kaynaklar' : undefined}>
+                <a class="story-source" href={url}>
+                  <span>{title} <span aria-hidden="true">↗</span></span>
+                  <small>{index === 0 && 'Ana kaynak · '}{domain}</small>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>
@@ -236,15 +237,17 @@ const related = relatedEntries
   }
   .story-content :global(:is(th, td)) { border-bottom: 1px solid var(--line); padding: 9px; text-align: left; }
   .story-content :global(#kaynaklar) { margin-top: 2em; border-top: 1px solid var(--ink); padding-top: 1.15em; }
-  .story-content :global(:is(#kaynaklar, #ek-kaynaklar)) { font-size: 1.1em; }
-  .story-content :global(:is(#kaynaklar, #ek-kaynaklar) + ul) {
+  .story-content :global(:is(#kaynaklar, h2#ek-kaynaklar)) { font-size: 1.1em; }
+  .story-content :global(:is(#kaynaklar, h2#ek-kaynaklar) + ul) {
     padding: 0;
     list-style: none;
     color: var(--muted);
     font-size: .88em;
   }
-  .story-content :global(:is(#kaynaklar, #ek-kaynaklar) + ul li) { padding: 0; }
-  .story-sources #ek-kaynaklar { margin-top: 1em; font-size: .96em; }
+  .story-content :global(:is(#kaynaklar, h2#ek-kaynaklar) + ul li) { padding: 0; }
+  .story-sources .story-source-list { list-style: none; padding: 0; margin: 0; }
+  .story-source-list li { padding: 0; margin: 0; scroll-margin-top: 26px; }
+  .story-source-list li + li { border-top: 1px solid var(--line); }
   .story-sources .story-source {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -253,7 +256,6 @@ const related = relatedEntries
     font: 630 17px/1.4 var(--sans);
     text-decoration: none;
   }
-  .story-source + .story-source { border-top: 1px solid var(--line); }
   .story-source > span { text-decoration: underline; text-underline-offset: .18em; }
   .story-source:hover > span { text-decoration-thickness: 2px; }
   .story-source small { color: var(--muted); font: 500 13px/1.5 var(--mono); }
