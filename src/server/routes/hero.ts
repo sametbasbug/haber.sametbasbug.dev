@@ -6,13 +6,17 @@ import { getWorkerEnv } from '#runtime-env';
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ params, request }) => {
+export const GET: APIRoute = async ({ params, request, url, locals }) => {
   const path = params.path;
   if (!path || !path.endsWith('.webp')) {
     return new Response(null, { status: 404 });
   }
 
-  if (path.startsWith('technology/')) return publicCover(getWorkerEnv(), path, request.headers.get('if-none-match'));
+  if (path.startsWith('technology/')) {
+    const execution = (locals as { cfContext?: ExecutionContext }).cfContext;
+    return publicCover(getWorkerEnv(), path, request.headers.get('if-none-match'),
+      execution ? { url, execution } : undefined);
+  }
   const object = await getWorkerEnv().HERO.get(path);
   if (!object) return new Response(null, { status: 404 });
 
