@@ -3,7 +3,7 @@ import { getPublishedEquinoxHaber, formatNewsDate } from '../../data/equinoxHabe
 import { categoryLabel } from '../../data/technologyCategories';
 import { storyImage } from '../../data/storyImage';
 import TechnologyCard from './TechnologyCard.astro';
-import { TECHNOLOGY_HOME_PAGE_SIZE, technologyPageLinks } from '../../data/technologyPagination';
+import { technologyHomeWindow, technologyPageLinks } from '../../data/technologyPagination';
 
 interface Props {
   basePath?: string;
@@ -14,8 +14,7 @@ interface Props {
 const { basePath = '', currentPage, lastPage } = Astro.props;
 const entries = await getPublishedEquinoxHaber({
   publicationEra: 'technology',
-  limit: TECHNOLOGY_HOME_PAGE_SIZE,
-  offset: (currentPage - 1) * TECHNOLOGY_HOME_PAGE_SIZE,
+  ...technologyHomeWindow(currentPage),
   includeTags: false, includeSources: false,
 });
 const lead = currentPage === 1 ? entries[0] : undefined;
