@@ -1,3 +1,5 @@
+export const TECHNOLOGY_HOME_PAGE_SIZE = 12;
+
 /**
  * Newsroom pagination is based on published rows, never an arbitrary max
  * query parameter. A valid first page exists even before the first genuine
@@ -16,4 +18,13 @@ export function technologyPage(raw: string | null, lastPage: number): number | n
   if (!/^[1-9][0-9]*$/u.test(raw)) return null;
   const parsed = Number(raw);
   return Number.isSafeInteger(parsed) && parsed <= lastPage ? parsed : null;
+}
+
+/** Keep numbered navigation compact as the news archive grows. */
+export function technologyPageLinks(current: number, last: number): (number | 'gap')[] {
+  const pages = last <= 5
+    ? Array.from({ length: last }, (_, index) => index + 1)
+    : [...new Set([1, Math.max(2, Math.min(current - 1, last - 3)),
+      Math.max(3, Math.min(current, last - 2)), Math.max(4, Math.min(current + 1, last - 1)), last])];
+  return pages.flatMap((page, index) => index > 0 && page - pages[index - 1] > 1 ? ['gap', page] : [page]);
 }

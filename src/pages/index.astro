@@ -2,19 +2,21 @@
 import TechnologyLayout from '../layouts/TechnologyLayout.astro';
 import TechnologyHome from '../components/news/TechnologyHome.astro';
 import { getPublishedEquinoxHaberCount } from '../data/equinoxHaber';
-import { lastTechnologyPage, technologyPage } from '../data/technologyPagination';
+import { TECHNOLOGY_HOME_PAGE_SIZE, lastTechnologyPage, technologyPage } from '../data/technologyPagination';
 
 const count = await getPublishedEquinoxHaberCount({ publicationEra: 'technology' });
-const page = technologyPage(Astro.url.searchParams.get('sayfa'), lastTechnologyPage(count, 50));
+const lastPage = lastTechnologyPage(count, TECHNOLOGY_HOME_PAGE_SIZE);
+const page = technologyPage(Astro.url.searchParams.get('sayfa'), lastPage);
 if (page === null) {
   return new Response(null, { status: 404 });
 }
 ---
 <TechnologyLayout
-  title="Teknoloji Haberleri"
+  title={page === 1 ? 'Teknoloji Haberleri' : `Son haberler · Sayfa ${page}`}
+  paginationPage={page}
   description="Yapay zekâ, yazılım, donanım ve dijital dünyaya ilişkin kaynaklı teknoloji haberleri. Equinox Haber, güncel ve kaynaklı teknoloji haberleri."
   noindex={false}
   basePath=""
 >
-  <TechnologyHome basePath="" currentPage={page} />
+  <TechnologyHome basePath="" currentPage={page} lastPage={lastPage} />
 </TechnologyLayout>
