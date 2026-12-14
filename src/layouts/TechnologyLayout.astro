@@ -5,17 +5,19 @@ interface Props {
   noindex?: boolean;
   basePath?: string;
   paginationPage?: number;
+  showMarkets?: boolean;
   article?: { author: string; datePublished: string; dateModified: string; section: string; authorProfile?: string; image?: string; imageAlt?: string };
 }
 
 import '../styles/technology.css';
+import MarketTicker from '../components/news/MarketTicker.astro';
 import OturumDugmesi from '../components/OturumDugmesi.astro';
 import archivoLatin from '../assets/fonts/archivo-latin-standard-normal.woff2?url';
 import archivoLatinExt from '../assets/fonts/archivo-latin-ext-standard-normal.woff2?url';
 import plexMonoLatin from '../assets/fonts/ibm-plex-mono-latin-500-normal.woff2?url';
 import { technologyCategories } from '../data/technologyCategories';
 
-const { title, description, noindex = true, basePath = '/yeni', paginationPage, article } = Astro.props;
+const { title, description, noindex = true, basePath = '/yeni', paginationPage, article, showMarkets = false } = Astro.props;
 const now = new Date();
 const timeZone = 'Europe/Istanbul';
 const editionISO = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(now);
@@ -140,6 +142,7 @@ const structuredData = article ? JSON.stringify({
           Haber Masası <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
         </a>
       </nav>
+      {showMarkets && <MarketTicker />}
     </header>
     <main id="ana-icerik"><slot /></main>
     <footer class="ep-footer">

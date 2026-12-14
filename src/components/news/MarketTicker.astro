@@ -1,0 +1,124 @@
+---
+const markets = [
+  { proName: 'FX_IDC:USDTRY', title: 'Dolar', slug: 'USDTRY', exchange: 'FX_IDC' },
+  { proName: 'FX_IDC:EURTRY', title: 'Euro', slug: 'EURTRY', exchange: 'FX_IDC' },
+  { proName: 'FX_IDC:XAUTRYG', title: 'Gram Altın', slug: 'XAUTRYG', exchange: 'FX_IDC' },
+  { proName: 'BINANCE:BTCTRY', title: 'Bitcoin', slug: 'BTCTRY', exchange: 'BINANCE' },
+];
+const widget = 'https://www.tradingview-widget.com/embed-widget/ticker-tape/?locale=tr#';
+function frameSrc(colorTheme: 'light' | 'dark') {
+  return widget + encodeURIComponent(JSON.stringify({
+    symbols: markets.map(({ proName, title }) => ({ proName, title })),
+    locale: 'tr', colorTheme, displayMode: 'compact',
+    isTransparent: colorTheme === 'light', showSymbolLogo: false, width: '100%', height: 46,
+    utm_source: 'haber.sametbasbug.dev', utm_medium: 'widget', utm_campaign: 'ticker-tape',
+  }));
+}
+---
+<aside class="market-ticker" aria-labelledby="market-label" data-market-ticker>
+  <div class="market-label">
+    <span id="market-label">Piyasalar</span>
+    <a href="https://tr.tradingview.com/" rel="external">TradingView</a>
+  </div>
+  <div class="market-quotes" id="market-quotes">
+    <div class="market-links" data-market-links>
+      {markets.map(({ title, slug, exchange }) => (
+        <a href={`https://tr.tradingview.com/symbols/${slug}/?exchange=${exchange}`} rel="external">{title} ↗</a>
+      ))}
+    </div>
+    <iframe
+      title="TradingView: dolar, euro, gram altın ve Bitcoin, Türk lirası"
+      width="860"
+      height="46"
+      referrerpolicy="origin"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      data-light={frameSrc('light')}
+      data-dark={frameSrc('dark')}
+      hidden
+    ></iframe>
+  </div>
+  <button type="button" aria-controls="market-quotes" data-market-toggle hidden>
+    Şeridi durdur
+  </button>
+</aside>
+
+<script>
+  const ticker = document.querySelector('[data-market-ticker]');
+  const frame = ticker?.querySelector('iframe');
+  const links = ticker?.querySelector<HTMLElement>('[data-market-links]');
+  const toggle = ticker?.querySelector<HTMLButtonElement>('[data-market-toggle]');
+  if (frame && links && toggle) {
+    const root = document.documentElement;
+    const theme = window.matchMedia('(prefers-color-scheme: dark)');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let preference: boolean | null = null;
+    function render() {
+      if (!frame || !links || !toggle) return;
+      const enabled = preference ?? !reduceMotion.matches;
+      const color = root.dataset.tbTheme ?? (theme.matches ? 'dark' : 'light');
+      const src = color === 'dark' ? frame.dataset.dark : frame.dataset.light;
+      const active = Boolean(enabled && src);
+      toggle.hidden = false;
+      toggle.textContent = active ? 'Şeridi durdur' : 'Şeridi başlat';
+      links.hidden = active;
+      frame.hidden = !active;
+      if (active && src && frame.getAttribute('src') !== src) frame.src = src;
+      else if (!active && frame.hasAttribute('src')) frame.removeAttribute('src');
+    }
+    toggle.addEventListener('click', () => {
+      preference = frame.hidden;
+      render();
+    });
+    new MutationObserver(render).observe(root, { attributeFilter: ['data-tb-theme'] });
+    theme.addEventListener('change', render);
+    reduceMotion.addEventListener('change', render);
+    render();
+  }
+</script>
+
+<style>
+  .market-ticker {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 clamp(10px, 1.3vw, 20px);
+    min-height: 50px;
+    border-bottom: 1px solid var(--line);
+  }
+  .market-ticker [hidden] { display: none; }
+  .market-label { display: grid; gap: 2px; line-height: 1.1; }
+  .market-label span {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .055em;
+    text-transform: uppercase;
+  }
+  .market-label a, button { color: var(--muted); font: 500 11px/1.2 var(--sans); }
+  .market-label a:hover, button:hover, .market-links a:hover { color: var(--text-accent); text-decoration: underline; }
+  .market-quotes { min-width: 0; height: 46px; overflow: hidden; }
+  iframe { display: block; width: 100%; height: 46px; border: 0; }
+  .market-links {
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 2vw, 24px);
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .market-links a { color: var(--quiet); font-size: 13px; }
+  button {
+    font: 560 12px/1.2 var(--sans);
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  @media (max-width: 680px) {
+    .market-ticker { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 34px 46px; }
+    .market-label { grid-area: 1 / 1; display: flex; align-items: center; gap: 9px; }
+    .market-quotes { grid-area: 2 / 1 / 3 / -1; }
+    button { grid-area: 1 / 2; min-height: 34px; }
+  }
+</style>
