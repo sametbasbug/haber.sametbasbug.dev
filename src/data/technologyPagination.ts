@@ -20,6 +20,17 @@ export function technologyPage(raw: string | null, lastPage: number): number | n
   return Number.isSafeInteger(parsed) && parsed <= lastPage ? parsed : null;
 }
 
+/** The lead is rendered above the feed, not in its page-size budget. */
+export function technologyHomeLastPage(total: number): number {
+  return lastTechnologyPage(total === 0 ? 0 : total - 1, TECHNOLOGY_HOME_PAGE_SIZE);
+}
+
+export function technologyHomeWindow(page: number): { limit: number; offset: number } {
+  return page === 1
+    ? { limit: TECHNOLOGY_HOME_PAGE_SIZE + 1, offset: 0 }
+    : { limit: TECHNOLOGY_HOME_PAGE_SIZE, offset: (page - 1) * TECHNOLOGY_HOME_PAGE_SIZE + 1 };
+}
+
 /** Keep numbered navigation compact as the news archive grows. */
 export function technologyPageLinks(current: number, last: number): (number | 'gap')[] {
   const pages = last <= 5

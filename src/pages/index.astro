@@ -2,10 +2,10 @@
 import TechnologyLayout from '../layouts/TechnologyLayout.astro';
 import TechnologyHome from '../components/news/TechnologyHome.astro';
 import { getPublishedEquinoxHaberCount } from '../data/equinoxHaber';
-import { TECHNOLOGY_HOME_PAGE_SIZE, lastTechnologyPage, technologyPage } from '../data/technologyPagination';
+import { technologyHomeLastPage, technologyPage } from '../data/technologyPagination';
 
 const count = await getPublishedEquinoxHaberCount({ publicationEra: 'technology' });
-const lastPage = lastTechnologyPage(count, TECHNOLOGY_HOME_PAGE_SIZE);
+const lastPage = technologyHomeLastPage(count);
 const page = technologyPage(Astro.url.searchParams.get('sayfa'), lastPage);
 if (page === null) {
   return new Response(null, { status: 404 });
