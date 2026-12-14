@@ -41,18 +41,22 @@ export function storySources(html: string | null, sources: { url: string }[] = [
   const links = [...html.slice(start).matchAll(/<a href="([^"]+)">/gu)];
   if (links.length !== sources.length) return null;
 
-  const items = [];
-  const seen = new Set<string>();
+  const items: { url: string; domain: string; title: string }[] = [];
+  const seenLabels = new Set<string>();
+  const seenUrls = new Set<string>();
   for (const [index, { url }] of sources.entries()) {
     const href = links[index]?.[1]?.replace(/&(?:amp|#x26);/gu, '&');
     if (href !== url || !URL.canParse(url)) return null;
     const parsed = new URL(url);
     if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+    if (seenUrls.has(parsed.href)) continue;
+    seenUrls.add(parsed.href);
+    const position = items.length + 1;
     const domain = parsed.hostname.replace(/^www\./u, '');
-    const label = titles.get(url) ?? (pathLabel(parsed.pathname) || `Kaynak ${index + 1}`);
+    const label = titles.get(url) ?? (pathLabel(parsed.pathname) || `Kaynak ${position}`);
     const key = domain + '/' + label.toLowerCase();
-    const title = seen.has(key) ? `${label} (${index + 1})` : label;
-    seen.add(key);
+    const title = seenLabels.has(key) ? `${label} (${position})` : label;
+    seenLabels.add(key);
     items.push({ url, domain, title });
   }
   return { bodyHtml: html.slice(0, start), items };

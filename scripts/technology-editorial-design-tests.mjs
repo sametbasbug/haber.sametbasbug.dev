@@ -52,6 +52,16 @@ check(sources.items[1].title.includes('rehberi') && sources.items[2].title.inclu
   && sources.items.slice(1).every(item => item.domain === 'nvidia.com'), 'document labels follow their URLs, not positions');
 check(!storySources(null, rows) && !storySources(html, []) && !storySources(html, rows.toReversed())
   && !storySources(html + '<p>Not</p>', rows), 'legacy or mismatched source sections keep original content');
+const doubled = [urls[0], urls[0], ...urls.slice(1)];
+const merged = storySources(sourceFooter(doubled), doubled.map(url => ({url})));
+check(merged?.items.map(item => item.url).join('|') === urls.join('|'),
+  'a repeated URL is removed without merging distinct pages on the same domain');
+const stored = prose + '<h2 id="kaynaklar">Kaynaklar</h2><ul>' + urls
+  .map(url => `<li><a href="${url}">Kaynak</a></li>`).join('') + '</ul>';
+check(storySources(stored, rows)?.items.length === urls.length, 'a unified stored source list renders too');
+const storyMarkup = read('src/components/news/TechnologyStory.astro');
+check(storyMarkup.includes('<ul class="story-source-list"') && !storyMarkup.includes('>Ek kaynaklar</'),
+  'the article presents one source list with no secondary heading');
 const sample = ['new-guide?a=1&b=2', 'new-guide?a=2', '%3Cimg%3E', '%FF', '123'].map(path => 'https://example.org/' + path);
 const fallback = storySources(sourceFooter(sample), sample.map(url => ({url})));
 check(fallback?.items[0].title === 'New guide' && fallback.items[0].url === sample[0]
