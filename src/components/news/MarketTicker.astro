@@ -2,8 +2,11 @@
 const markets = [
   { proName: 'FX_IDC:USDTRY', title: 'Dolar', slug: 'USDTRY', exchange: 'FX_IDC' },
   { proName: 'FX_IDC:EURTRY', title: 'Euro', slug: 'EURTRY', exchange: 'FX_IDC' },
+  { proName: 'FX_IDC:GBPTRY', title: 'Sterlin', slug: 'GBPTRY', exchange: 'FX_IDC' },
   { proName: 'FX_IDC:XAUTRYG', title: 'Gram Altın', slug: 'XAUTRYG', exchange: 'FX_IDC' },
-  { proName: 'BINANCE:BTCTRY', title: 'Bitcoin', slug: 'BTCTRY', exchange: 'BINANCE' },
+  { proName: 'FX_IDC:XAGTRYG', title: 'Gram Gümüş', slug: 'XAGTRYG', exchange: 'FX_IDC' },
+  { proName: 'BINANCE:BTCTRY', title: 'BTC', slug: 'BTCTRY', exchange: 'BINANCE' },
+  { proName: 'BINANCE:ETHTRY', title: 'Ethereum', slug: 'ETHTRY', exchange: 'BINANCE' },
 ];
 const widget = 'https://www.tradingview-widget.com/embed-widget/ticker-tape/?locale=tr#';
 function frameSrc(colorTheme: 'light' | 'dark') {
@@ -27,7 +30,7 @@ function frameSrc(colorTheme: 'light' | 'dark') {
       ))}
     </div>
     <iframe
-      title="TradingView: dolar, euro, gram altın ve Bitcoin, Türk lirası"
+      title="TradingView: Türk lirası cinsinden piyasa fiyatları"
       width="860"
       height="46"
       referrerpolicy="origin"
