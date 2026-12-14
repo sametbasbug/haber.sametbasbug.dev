@@ -69,7 +69,7 @@ const TTL_SECONDS = 60;
 const STALE_SECONDS = 300;
 // The render format can change without an article or content_version update.
 // Keep HTML rendered by the former site out of the redesigned site's cache.
-const RENDER_CACHE_VERSION = 'visual-newsroom-5';
+const RENDER_CACHE_VERSION = 'visual-newsroom-6';
 
 const ordinaryRequest = async (
   context: Parameters<MiddlewareHandler>[0],
