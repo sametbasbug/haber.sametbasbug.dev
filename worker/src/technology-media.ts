@@ -69,23 +69,48 @@ export async function verifiedCoverBytes(bucket: R2Bucket, sha256: string): Prom
   return Array.from(digest, x => x.toString(16).padStart(2, '0')).join('') === sha256 ? bytes : null;
 }
 
+type CacheContext = { url: URL; execution: Pick<ExecutionContext, 'waitUntil'> };
+const COVER_CACHE = 'haber-verified-covers-v1';
+
 /** Staged and withdrawn covers are not public, even with a known digest. */
-export async function publicCover(env: Bindings, path: string, ifNoneMatch: string | null = null): Promise<Response> {
+export async function publicCover(
+  env: Bindings, path: string, ifNoneMatch: string | null = null, cacheContext?: CacheContext,
+): Promise<Response> {
   const sha256 = KEY.exec(path)?.[1];
-  const absent = () => new Response(null, { status: 404 });
+  const absent = () => new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
   if (!sha256) return absent();
   const active = await env.DB.prepare(
     "SELECT 1 FROM articles WHERE hero_image=? AND publication_era='technology' AND is_draft=0 AND hero_suppressed=0 LIMIT 1",
   ).bind(PREFIX + path).first();
   if (!active) return absent();
+  // Cache only verified bytes, never the D1 visibility decision. Keep this
+  // cache private to the Worker and ignore request headers and query strings.
+  const key = cacheContext && new Request(new URL(PREFIX + path, cacheContext.url.origin));
+  const cache = key && typeof caches !== 'undefined'
+    ? await caches.open(COVER_CACHE).catch(() => undefined) : undefined;
+  const hit = key && cache ? await cache.match(key).catch(() => undefined) : undefined;
+  const etag = '"' + sha256 + '"';
+  const headers = {
+    'cache-control': 'private, max-age=0, must-revalidate', etag,
+    'server-timing': hit ? 'cover;desc="edge"' : 'cover;desc="r2"',
+  };
+  const unchanged = ifNoneMatch?.split(',').some(tag => ['*', etag, 'W/' + etag].includes(tag.trim()));
+  const imageHeaders = { 'content-type': 'image/webp', 'x-content-type-options': 'nosniff' };
+  if (hit) {
+    if (unchanged) {
+      // Drain neither the cached body nor R2 for a browser revalidation.
+      cacheContext?.execution.waitUntil(hit.body?.cancel().catch(() => {}) ?? Promise.resolve());
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(hit.body, { headers: { ...headers, ...imageHeaders } });
+  }
+
   const bytes = await verifiedCoverBytes(env.HERO, sha256);
   if (!bytes) return absent();
-  const etag = '"' + sha256 + '"';
-  const headers = { 'cache-control': 'public, max-age=0, must-revalidate', etag };
-  if (ifNoneMatch?.split(',').some(tag => ['*', etag, 'W/' + etag].includes(tag.trim()))) {
-    return new Response(null, { status: 304, headers });
+  if (cache && key && cacheContext) {
+    const stored = new Response(bytes, { headers: { ...imageHeaders, 'cache-control': 'public, max-age=300' } });
+    cacheContext.execution.waitUntil(cache.put(key, stored).catch(() => {}));
   }
-  return new Response(bytes, { headers: {
-    ...headers, 'content-type': 'image/webp', 'x-content-type-options': 'nosniff',
-  } });
+  if (unchanged) return new Response(null, { status: 304, headers });
+  return new Response(bytes, { headers: { ...headers, ...imageHeaders } });
 }

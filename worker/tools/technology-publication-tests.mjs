@@ -722,20 +722,55 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
       [coverUrl(gorsel), gorsel.tur, gorsel.alt, gorsel.kaynak]);
   }
   assert.deepEqual((await throughOrbit("haber.haberOku", { slug })).body.output.gorsel, gorsel);
-  const image = await publicCover(env, path);
+  const cached = new Map();
+  let cacheUnavailable = false;
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: {
+    async open() {
+      if (cacheUnavailable) throw new Error("cache unavailable");
+      return {
+        async match(key) { return cached.get(key.url)?.clone(); },
+        async put(key, response) { cached.set(key.url, response); },
+      };
+    },
+  } });
+  const readCover = (validator = null, query = "") => publicCover(env, path, validator, {
+    url: new URL(coverUrl(gorsel) + query, productionNewsOrigin),
+    execution: { waitUntil(promise) { void promise; } },
+  });
+  const readsBefore = requests;
+  const image = await readCover();
+  const etag = image.headers.get("etag");
   assert.equal(image.headers.get("content-type"), "image/webp");
+  assert.match(image.headers.get("cache-control"), /^private/);
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
-  assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 304);
+  const warm = await readCover(null, "?irrelevant=1");
+  assert.equal(warm.status, 200);
+  assert.deepEqual(Buffer.from(await warm.arrayBuffer()), bytes);
+  assert.equal((await readCover(etag)).status, 304);
+  assert.equal(requests, readsBefore + 1, "warm cover and conditional request avoid R2");
+  cacheUnavailable = true;
+  const fallback = await readCover();
+  assert.equal(fallback.status, 200);
+  await fallback.arrayBuffer();
+  cacheUnavailable = false;
+  assert.equal(requests, readsBefore + 2, "cache failure falls back to verified R2 bytes");
   const change = { slug, gerekce: "Görsel künyesi güncellendi" };
   assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true }, hemera.actor)).status, 403);
   assert.deepEqual((await throughOrbit("haber.duzenle", { ...change, kategori: "yazilim" }, irisActor)).body.output.gorsel, gorsel);
   assert.equal((await throughOrbit("haber.yayindanKaldir", change, irisActor)).status, 200);
-  assert.equal((await publicCover(env, path)).status, 404);
-  assert.equal((await publicCover(env, path, image.headers.get("etag"))).status, 404);
+  assert.equal((await readCover()).status, 404);
+  assert.equal((await readCover(etag)).status, 404);
+  assert.equal(requests, readsBefore + 2, "withdrawal blocks a warm cover");
   assert.equal((await throughOrbit("haber.yayinaAlGeri", change, irisActor)).body.output.uygulandi, true);
-  assert.equal((await publicCover(env, path)).status, 200);
+  const readsAfterRestore = requests;
+  const restored = await readCover();
+  assert.equal(restored.status, 200);
+  await restored.arrayBuffer();
   assert.equal((await throughOrbit("haber.duzenle", { ...change, gorseliKaldir: true }, irisActor)).status, 200);
-  assert.equal((await publicCover(env, path)).status, 404);
+  assert.equal((await readCover()).status, 404);
+  assert.equal((await readCover(etag)).status, 404);
+  assert.equal(requests, readsAfterRestore, "visibility is checked even when the cached copy is warm");
+  delete globalThis.caches;
   assert.equal((await getArticlePageFromD1(DB, slug)).entry.data.heroSuppressed, true);
   assert.deepEqual(JSON.parse(database.prepare("SELECT previous_hero_json FROM article_revisions WHERE slug=? ORDER BY id DESC LIMIT 1").get(slug).previous_hero_json), gorsel);
   assert.equal((await throughOrbit("haber.duzenle", { ...change, gorsel }, irisActor)).status, 200);
