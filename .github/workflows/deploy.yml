@@ -34,6 +34,7 @@ jobs:
         env:
           PUBLIC_SITE_URL: https://haber.sametbasbug.dev
           PUBLIC_HABER_STAGING: 'false'
+          PUBLIC_CF_WEB_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_WEB_ANALYTICS_TOKEN }}
           PUBLIC_NEWS_SITE_URL: https://haber.sametbasbug.dev
         run: npm run build:ssr
       - name: Apply D1 migrations

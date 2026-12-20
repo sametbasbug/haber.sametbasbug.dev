@@ -27,6 +27,12 @@ const editionDate = new Intl.DateTimeFormat('tr-TR', {
 const weekday = new Intl.DateTimeFormat('tr-TR', { timeZone, weekday: 'long' }).format(now);
 // Staging is accessible for QA, but its pages must NEVER be indexed.
 const stageBuild = import.meta.env.PUBLIC_HABER_STAGING === 'true';
+const publicProductionPage = import.meta.env.PROD && !stageBuild && !noindex
+  && Astro.url.hostname === 'haber.sametbasbug.dev';
+const analyticsToken = import.meta.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN;
+const beacon = publicProductionPage && typeof analyticsToken === 'string' && /^[0-9a-f]{32}$/i.test(analyticsToken)
+  ? JSON.stringify({ token: analyticsToken })
+  : null;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
 const pageParam = Astro.url.searchParams.get('sayfa');
 if (paginationPage !== undefined && paginationPage > 1) {
@@ -63,7 +69,7 @@ const structuredData = article ? JSON.stringify({
     <link rel="preload" href={archivoLatinExt} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={plexMonoLatin} as="font" type="font/woff2" crossorigin />
     <meta name="description" content={description} />
-    <meta name="robots" content={noindex || stageBuild ? 'noindex, nofollow' : 'index, follow'} />
+    <meta name="robots" content={noindex || stageBuild ? 'noindex, nofollow' : publicProductionPage ? 'index, follow, max-image-preview:large' : 'index, follow'} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" type="application/rss+xml" title="Equinox Haber RSS" href="/rss.xml" />
     <meta property="og:type" content={article ? 'article' : 'website'} />
@@ -214,5 +220,6 @@ const structuredData = article ? JSON.stringify({
         });
       })();
     </script>
+    {beacon && <script is:inline type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={beacon}></script>}
   </body>
 </html>
