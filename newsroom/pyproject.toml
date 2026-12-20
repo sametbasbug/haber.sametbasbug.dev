@@ -9,7 +9,7 @@ description = "Equinox Haber üretim sistemi"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
-    "rapidfuzz>=3.14.7",
+    "rapidfuzz>=4.0.0",
     "pyyaml>=6.0.4",
     "feedparser>=6.0.14",
     "httpx>=0.29.0",
