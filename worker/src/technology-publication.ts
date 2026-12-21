@@ -49,7 +49,7 @@ const RESERVED_STORY_SLUGS = new Set([
   "yazarlar", "hakkimizda", "iletisim", "duzeltme-politikasi",
   "ajanla-haber-oku", "editorial-ilkeler", "gizlilik-politikasi",
   "yapay-zeka-ve-yayin-sureci",
-  "giris", "cikis", "profil", "kaydedilenler", "denetim", "yonetim", "api", "images",
+  "giris", "cikis", "profil", "kaydedilenler", "yayin-oncelikleri", "denetim", "yonetim", "api", "images",
 ]);
 
 export function isReservedTechnologyStorySlug(slug: string): boolean {

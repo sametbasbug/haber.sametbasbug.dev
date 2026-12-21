@@ -22,6 +22,7 @@ import {
 import { editTechnologyAs, listTechnologyAs, publishTechnologyAs, readTechnologyAs, setTechnologyPublicationState, replayTechnologyAgentRequest } from "./technology-publication.ts";
 import { authorizeAction, verifyOrbitActionToken, type Identity } from "./identity.ts";
 import { orbitHttpForEnvironment } from "./orbit-http.ts";
+import { isDeskAgent, priorityAction } from "../../src/server/editorial-priorities.ts";
 import { saveNews, validNewsSlug } from "../../src/server/saved-news.ts";
 
 /** Version 2: the ONLY advertised Haber actions. */
@@ -32,6 +33,7 @@ export const OPERATIONS = [
   "haber.duzenle",
   "haber.yayindanKaldir",
   "haber.yayinaAlGeri",
+  "haber.oncelikleriOku", "haber.oncelikGuncelle",
 ] as const;
 
 /** Historical two-step newsroom, disabled in deployed builds.
@@ -70,7 +72,7 @@ const YETKI_GEREKTIRMEYENLER = new Set<string>([
  * taze cevap bayat cevaptan iyidir. Kayıt tutsaydık her okuma bir satır
  * yazardı — okuma yolunu yazma yoluna çevirmek olurdu. */
 const KAYITSIZ = new Set<string>([
-  "haber.haberleriOku", "haber.haberOku", "haber.yayinlariOku", "haber.panoOku",
+  "haber.haberleriOku", "haber.haberOku", "haber.yayinlariOku", "haber.panoOku", "haber.oncelikleriOku",
 ]);
 
 function json(body: unknown, status = 200): Response {
@@ -297,6 +299,15 @@ export async function siteAction(request: Request, env: Env): Promise<Response> 
   const auth = yetkiGerekiyor ? await authorizeAction(verified, env) : null;
   if (auth && !auth.ok) return reddetVeYaz(auth.status, auth.error);
 
+  // Private desk authorization must precede every receipt replay. A publisher
+  // or public Orbit read grant on its own never confers desk membership.
+  if (operationId === "haber.oncelikleriOku" || operationId === "haber.oncelikGuncelle") {
+    if (!auth?.ok || auth.identity.via !== "orbit-action" || !auth.identity.mayPublish
+      || !await isDeskAgent(env.DB, verified.subject, verified.actorSubject)) {
+      return reddetVeYaz(403, "özel yayın masası yetkisi gerekli");
+    }
+  }
+
   const atomicTechnologyWrite = TECHNOLOGY_MUTATIONS.has(operationId);
   const kayitTut = !KAYITSIZ.has(operationId) && !atomicTechnologyWrite;
   const inputDigest = await digest(JSON.stringify({ operationId, input }));
@@ -376,6 +387,8 @@ async function calistir(
     case "haber.duzenle": return editTechnologyAs(identity!, input, env);
     case "haber.yayindanKaldir": return setTechnologyPublicationState(identity!, input, env, "withdraw");
     case "haber.yayinaAlGeri": return setTechnologyPublicationState(identity!, input, env, "restore");
+    case "haber.oncelikleriOku":
+    case "haber.oncelikGuncelle": return priorityAction(env.DB, identity!.subject, operationId, input);
     // Old operations exist only under a server-controlled rollback flag.
     case "haber.panoYaz": return writeBriefAs(identity!, input, env);
     case "haber.panoOku": return readBoardAs(identity!, env);

@@ -116,7 +116,7 @@ const ordinaryRequest = async (
 
 	/* Giriş akışının adresleri: çerez henüz yokken de önbelleğe girmemeliler.
 	   `/giris/orbit/donus` tek kullanımlık bir kod taşıyor. */
-	if (yol === 'profil' || yol === 'kaydedilenler' || GIRIS_YOLLARI.some((yol) => yolAdi.startsWith(yol))) {
+	if (yol === 'yayin-oncelikleri' || yol === 'api/yayin-oncelikleri' || yol === 'profil' || yol === 'kaydedilenler' || GIRIS_YOLLARI.some((yol) => yolAdi.startsWith(yol))) {
 		const akis = await next();
 		akis.headers.set('cache-control', 'private, no-store');
 		return akis;

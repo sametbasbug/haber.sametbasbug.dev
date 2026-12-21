@@ -15,6 +15,7 @@ export const EXPECTED_OPERATIONS = Object.freeze([
   'haber.duzenle',
   'haber.yayindanKaldir',
   'haber.yayinaAlGeri',
+  'haber.oncelikleriOku', 'haber.oncelikGuncelle',
 ]);
 export const EXPECTED_CATEGORIES = Object.freeze([
   'yapay-zeka','yazilim','donanim','siber-guvenlik','dijital-dunya','teknoloji-sektoru',
@@ -29,7 +30,7 @@ export function validateNewsroomCatalog(catalog) {
   if (ids.length !== EXPECTED_OPERATIONS.length
     || new Set(ids).size !== EXPECTED_OPERATIONS.length
     || ids.slice().sort().join('|') !== EXPECTED_OPERATIONS.slice().sort().join('|')) {
-    throw new Error('Haber 2.0 kataloğu tam olarak altı kanonik işlem taşımalı');
+    throw new Error('Haber 2.0 kataloğu tam olarak sekiz kanonik işlem taşımalı');
   }
   for (const operation of catalog.operations) {
     if (operation.idempotent !== true || !operation.input

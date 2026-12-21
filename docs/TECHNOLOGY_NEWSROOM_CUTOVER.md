@@ -129,7 +129,7 @@ backward-compatible cleanup tests before introducing expiration.
 The Haber production GitHub workflow now fetches
 https://haber.sametbasbug.dev/orbit-actions.json after deployment and verifies,
 without mutating state:
-- exactly six new canonical Haber operations, no legacy pane operation;
+- the canonical operations in the release catalog, including the two restricted editorial priority operations, and no legacy pane operation;
 - schema version 1, strict input objects and idempotent declarations;
 - publish accepts exactly metin, kategori, kaynaklar;
 - exact six technology categories;
