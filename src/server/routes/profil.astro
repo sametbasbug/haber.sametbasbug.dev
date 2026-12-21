@@ -65,6 +65,7 @@ const initials = name.split(/\s+/u).slice(0, 2).map((part) => Array.from(part)[0
       <header>
         <div class="ep-kicker"><span class="ep-signal" aria-hidden="true"></span>Profilim</div>
         <h1 class="ep-headline" id="saved-title">Kaydedilenler</h1>
+        {profile?.admin && <a class="action" href="/yayin-oncelikleri/">Yayın Öncelikleri →</a>}
       </header>
 
       {!reader ? (

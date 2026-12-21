@@ -641,11 +641,64 @@ for (const [index, [name, title, category]] of samples.entries()) {
   assert.equal(database.prepare("SELECT author FROM articles WHERE slug=?").get(next.body.output.slug).author,
     agent.author, `${name} is attributed from the trusted identity DB`);
 }
+// The migration runs on an existing authorized deployment; this harness adds
+// its synthetic identities later, so run its seed after publishers and admins.
+{
+  const { parseSuggestion, addPriority, readPriorities, removePriority } = await import("../../src/server/editorial-priorities.ts");
+  const migration=readFileSync(new URL("../migrations/0021_editorial_priorities.sql",import.meta.url),"utf8");
+  database.exec(migration.slice(migration.indexOf("INSERT INTO editorial_priority_agents"),migration.indexOf("CREATE TABLE editorial_priorities")));
+  const iris = `agent:${TECHNOLOGY_AGENTS.find(a=>a.handle==="iris").id}`;
+  const peer = `agent:${TECHNOLOGY_AGENTS.find(a=>a.handle==="selene").id}`;
+  assert.equal(database.prepare("SELECT COUNT(*) n FROM editorial_priority_agents").get().n,1);
+  for(const invalid of ["", "https://", "javascript:void(0)", "https://user:pass@example.test","//example.test","a".repeat(501)])assert.equal(parseSuggestion(invalid),null);
+  await addPriority(DB,"person-a",parseSuggestion("Yeni nesil çipler"));
+  await addPriority(DB,"unrelated-human",parseSuggestion("Başka bir kişinin özel konusu"));
+  const privateLink="https://example.test/private-tip";
+  await addPriority(DB,"person-a",parseSuggestion(privateLink));
+  for(const actor of [peer,"agent:unlisted"]){
+    assert.equal((await throughOrbit("haber.oncelikleriOku",{},actor)).status,403);
+    assert.equal((await throughOrbit("haber.oncelikGuncelle",{id:1,surum:1,not:"hayır"},actor)).status,403);
+  }
+  const list=async (filter={})=>(await throughOrbit("haber.oncelikleriOku",filter,iris)).body.output;
+  const page1=await list({limit:1});
+  assert.equal(page1.oncelikler[0].oneri,"Yeni nesil çipler");
+  assert.equal(page1.sonrakiOffset,1);
+  const page2=await list({limit:1,offset:1});
+  assert.equal(page2.oncelikler[0].oneri,privateLink);
+  assert.equal(page2.sonrakiOffset,null);
+  assert.equal(database.prepare("SELECT COUNT(*) n FROM orbit_action_log WHERE operation_id='haber.oncelikleriOku'").get().n,0);
+  const id=page1.oncelikler[0].id;
+  const note={id,surum:1,not:"Üreticinin resmî açıklaması bekleniyor."};
+  const key="desk-note-unique";
+  const write=(data,k=crypto.randomUUID())=>throughOrbit("haber.oncelikGuncelle",data,iris,k);
+  assert.equal((await write(note,key)).body.output.uygulandi,true);
+  assert.equal((await write(note,key)).body.status,"replayed");
+  assert.equal((await write(note)).body.output.durum,409);
+  assert.equal((await list()).oncelikler[0].not,note.not);
+  assert.equal(JSON.stringify(database.prepare("SELECT output FROM orbit_action_log WHERE operation_id='haber.oncelikGuncelle'").all()).includes(note.not),false);
+  database.prepare("UPDATE newsroom_administrators SET disabled_at='fixture' WHERE orbit_subject='person-a'").run();
+  assert.equal((await write(note,key)).status,403);
+  assert.equal((await throughOrbit("haber.oncelikleriOku",{},iris)).status,403);
+  database.prepare("UPDATE newsroom_administrators SET disabled_at=NULL WHERE orbit_subject='person-a'").run();
+  const approvedSlug=database.prepare("SELECT slug FROM articles WHERE is_draft=0 AND publication_era='technology' LIMIT 1").get().slug;
+  assert.equal((await write({id,surum:2,slug:"missing-news-slug"})).body.output.uygulandi,false);
+  assert.equal((await write({id,surum:2,slug:approvedSlug})).body.output.uygulandi,true);
+  assert.equal((await list()).oncelikler.length,1);
+  const desk=(await readPriorities(DB,"person-a",false,0,25)).items;
+  assert.equal(desk[0].suggestion,privateLink);assert.equal(desk[1].article_slug,approvedSlug);
+  assert.ok(desk[1].live_title);
+  assert.equal((await write({id,surum:3,not:"cannot edit a completed priority"})).body.output.durum,409);
+  assert.equal(await removePriority(DB,"unrelated-human",id,3),false);
+  assert.equal(await removePriority(DB,"person-a",id,1),false);
+  assert.equal(await removePriority(DB,"person-a",id,3),true);
+  assert.equal((await readPriorities(DB,"unrelated-human",false,0,25)).items.length,1);
+}
 const catalog = JSON.parse(readFileSync(new URL("../../public/orbit-actions.json", import.meta.url), "utf8"));
 assert.equal(catalog.version, 1);
 assert.deepEqual(catalog.operations.map(x=>x.operationId).sort(), [
   "haber.yayinla", "haber.haberleriOku", "haber.haberOku",
   "haber.duzenle", "haber.yayindanKaldir", "haber.yayinaAlGeri",
+  "haber.oncelikleriOku", "haber.oncelikGuncelle",
 ].sort());
 assert.equal(catalog.operations.find(x=>x.operationId==="haber.yayinla").input.required.join(","),
   "metin,kategori,kaynaklar");
