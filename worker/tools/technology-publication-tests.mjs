@@ -832,5 +832,65 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   console.log("Technology cover E2E: local WebP, signed Orbit writes, D1, access checks and withdrawal passed");
 }
 
+// A recurring Epic giveaway used to hit the 82-point title gate even though
+// the two official product pages name different games. Exercise the same
+// signed publication and correction paths as production, on local SQLite.
+{
+  const plateTitle = "Restoran oyunu PlateUp!, Epic Games Store’da 19 Aralık akşamına kadar ücretsiz";
+  const dungeonTitle = "Epic Games Store’da Dungeon Clawler 23 Aralık akşamına kadar ücretsiz";
+  const store = "https://store.epicgames.com/";
+  const plate = store + "p/plateup-a99631?lang=tr";
+  const dungeon = store + "tr/p/dungeon-clawler-e9f16f";
+  const draft = (title, ...sources) => ({
+    metin: "# " + title + "\n\n" + prose, kategori: "dijital-dunya", kaynaklar: sources,
+  });
+  const run = async (op, input) => {
+    const response = await throughOrbit(op, input);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.body.output;
+  };
+  const publish = input => run("haber.yayinla", input);
+  const edit = (slug, input) => run("haber.duzenle", { ...input, slug, gerekce: "Yerel kampanya doğrulaması" });
+  const conflicts = (out, reason) => {
+    assert.equal(out.durum, 409, JSON.stringify(out));
+    assert.ok(out.problems.includes(reason), JSON.stringify(out));
+  };
+  const first = await publish(draft(plateTitle, plate, "https://store.steampowered.com/app/1599600/PlateUp/"));
+  assert.equal(first.uygulandi, true, JSON.stringify(first));
+  const fuzzy = "benzer haber mevcut: " + first.slug;
+  assert.deepEqual(database.prepare("SELECT position,url FROM article_sources WHERE slug=? ORDER BY position")
+    .all(first.slug).map(({ position, url }) => [position, url]), [[0, plate], [1, "https://store.steampowered.com/app/1599600/PlateUp/"]]);
+  const realOffer = draft(dungeonTitle, dungeon, "https://strayfawnstudio.com/presskit/sheet.php?p=dungeon_clawler");
+  for (const ambiguous of [
+    [store + "tr/free-games"], [store + "tr/p/dungeon-clawler-e9f16f/addons"],
+    [dungeon + "?redirect=elsewhere"], [dungeon, plate], [dungeon, plate.replace("https:", "http:")],
+    ["https://store.steampowered.com/app/12345/Dungeon_Clawler/"],
+    ["https://store.epicgames.com.example.com/tr/p/dungeon-clawler-e9f16f"],
+    [store + "tr/p/a-different-game-123abc"],
+  ]) conflicts(await publish(draft(dungeonTitle, ...ambiguous)), fuzzy);
+  conflicts(await publish({ ...realOffer, kategori: "donanim" }), fuzzy);
+  conflicts(await publish(draft("Restoran oyunu Dungeon Clawler DLC, Epic Games Store’da 19 Aralık akşamına kadar ücretsiz",
+    store + "tr/p/dungeon-clawler-dlc-123abc")), fuzzy);
+  conflicts(await publish(draft("Restoran oyunu Dungeon Clawler, Epic Games Store’da 19 Aralık akşamına kadar indirilebilir", dungeon)), fuzzy);
+  conflicts(await publish(draft(dungeonTitle, plate)), "birincil kaynak daha önce yayımlandı");
+  conflicts(await publish(draft(plateTitle.replace("19 Aralık", "20 Aralık"), store + "tr/p/plateup-abc123")), fuzzy);
+  conflicts(await publish(draft(plateTitle, dungeon)), "bu başlık için bir haber zaten bulunuyor");
+  // A roundup is ambiguous even when the extra product is on the old story.
+  database.prepare("INSERT INTO article_sources(slug,position,name,url) VALUES (?,2,'Epic',?)").run(first.slug, dungeon);
+  conflicts(await publish(realOffer), fuzzy);
+  database.prepare("DELETE FROM article_sources WHERE slug=? AND position=2").run(first.slug);
+  const second = await publish(realOffer);
+  assert.equal(second.uygulandi, true, JSON.stringify(second));
+  assert.equal((await edit(second.slug, realOffer)).uygulandi, true);
+  assert.equal((await edit(second.slug, draft(dungeonTitle + ".", dungeon))).uygulandi, true);
+  assert.equal((await edit(first.slug, { kategori: "dijital-dunya" })).uygulandi, true);
+  const sameGame = draft("Epic Games restoran işletme oyunu PlateUp! kopyalarını ücretsiz dağıtıyor",
+    store + "en-US/p/plateup-a99631/");
+  conflicts(await publish(sameGame), fuzzy);
+  conflicts(await edit(second.slug, sameGame), "başlık başka bir habere çok benziyor");
+  conflicts(await edit(second.slug, { kaynaklar: [plate] }), "birincil kaynak başka haberde");
+  console.log("Epic giveaway E2E: distinct games, locale duplicates, ambiguous sources and correction parity passed");
+}
+
 database.close();
 console.log("Technology publication E2E: all checks passed (in-memory SQLite, Orbit JWS, admin idempotency)");
