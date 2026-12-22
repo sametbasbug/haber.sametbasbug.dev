@@ -99,6 +99,9 @@ after a final decision needs a new ID.
    evidence or review notes. **Do not send the output of `oku` to Orbit.**
    Check `haber.haberleriOku` and, for a possible match, `haber.haberOku`.
    Correct an existing story under its owner's identity rather than republishing it.
+   For an Epic giveaway, verify the game and deadline, then cite its direct
+   store product page first. Different games can have similar offer headlines;
+   a locale change on the same game's page is not a new offer.
 2. For a cover, [prepare and stage the approved image](technology-covers.md).
    Add only the returned `gorsel` object to the draft. Never invent a digest
    or pass a remote image URL. Label AI illustrations as `ai`.

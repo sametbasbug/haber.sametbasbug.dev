@@ -9,7 +9,7 @@ import { tokenSetRatio } from "./fuzz.ts";
 import { type Identity } from "./identity.ts";
 import { renderTechnologyBody, RENDER_VERSION } from "./render.ts";
 import { coverUrl, storedCover, verifiedCoverBytes, type Cover } from "./technology-media.ts";
-import { validateTechnologyArticle } from "./technology-contract.ts";
+import { validateTechnologyArticle, type TechnologyArticle } from "./technology-contract.ts";
 import { getTechnologyAgentByActor, technologyAgentProfileUrl } from "../../src/data/technologyAgents.ts";
 
 const DUPLICATE_TITLE_SIMILARITY = 82;
@@ -186,6 +186,55 @@ async function missingCover(cover: Cover | undefined, env: Env) {
   }
 }
 
+// Only a named, time-limited giveaway backed by the primary Epic product
+// page can disambiguate a templated headline. Unknown formats fall back to
+// the ordinary score. The six-character suffix is NOT a standalone game ID.
+const EPIC_STORE = "https://store.epicgames.com/";
+function epicGiveaway(title: string, category: string, primary: string | null) {
+  if (category !== "dijital-dunya" || !primary?.startsWith(EPIC_STORE)) return null;
+  const match = /^(?:[a-z]{2}(?:-[a-zA-Z]{2,4})?\/)?p\/(([a-z0-9]+(?:-[a-z0-9]+)*)-[a-f0-9]{6})\/?(?:\?lang=[a-z]{2}(?:-[a-zA-Z]{2,4})?)?$/u
+    .exec(primary.slice(EPIC_STORE.length));
+  if (!match) return null;
+  const words = " " + title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  const name = " " + match[2].replaceAll("-", " ") + " ";
+  if (/ (?:dlc|demo|ek paket|ek içerik|eklenti|season pass|sezon bileti) /u.test(words)) return null;
+  if (!words.includes(name) || !words.includes(" epic games ")
+    || !/(?: kadar ücretsiz | ücretsiz (?:veriyor|dağıtıyor|sunuyor) )/u.test(words)) return null;
+  return { product: match[1], name, words };
+}
+
+async function findSimilarStory(article: TechnologyArticle, env: Env, excludeSlug?: string) {
+  // A second Epic store link makes the offer ambiguous. Publisher/other
+  // supporting sources do not. Apply this rule on both sides of the match.
+  const incoming = article.sources.slice(1).some(s => /^https?:\/\/store\.epicgames\.com\//u.test(s.url))
+    ? null : epicGiveaway(article.baslik, article.kategori, article.sources[0].url);
+  const scope = excludeSlug ? "AND a.slug<>?" : "ORDER BY a.pub_date DESC LIMIT 200";
+  const rows = await env.DB.prepare(`
+    SELECT a.slug, a.title, a.origin_url, a.tech_category,
+      CASE WHEN ? AND a.origin_url LIKE 'https://store.epicgames.com/%' THEN EXISTS (
+        SELECT 1 FROM article_sources s WHERE s.slug=a.slug AND s.position>0
+          AND (s.url LIKE 'https://store.epicgames.com/%' OR s.url LIKE 'http://store.epicgames.com/%')
+      ) ELSE 0 END AS ambiguous
+    FROM articles a WHERE a.publication_era='technology' ${scope}
+  `).bind(incoming ? 1 : 0, ...(excludeSlug ? [excludeSlug] : [])).all<{
+    slug: string; title: string; origin_url: string | null; tech_category: string; ambiguous: number;
+  }>();
+  const title = article.baslik.toLocaleLowerCase("tr-TR");
+  for (const row of rows.results ?? []) {
+    if (incoming && !row.ambiguous) {
+      const existing = epicGiveaway(row.title, row.tech_category, row.origin_url);
+      if (existing) {
+        if (incoming.product === existing.product) return row.slug;
+        // Each headline must identify its own game, not both (roundups,
+        // overlapping names or edition variants still use the normal gate).
+        if (!incoming.words.includes(existing.name) && !existing.words.includes(incoming.name)) continue;
+      }
+    }
+    if (tokenSetRatio(title, row.title.toLocaleLowerCase("tr-TR")) >= DUPLICATE_TITLE_SIMILARITY) return row.slug;
+  }
+  return null;
+}
+
 export async function publishTechnologyAs(
   identity: Identity,
   input: unknown,
@@ -215,16 +264,8 @@ export async function publishTechnologyAs(
     .bind(originUrl).first<{ slug: string }>();
   if (existingSource) problems.push("birincil kaynak daha önce yayımlandı");
 
-  const recent = await env.DB.prepare(
-    "SELECT slug, title FROM articles WHERE publication_era = 'technology' ORDER BY pub_date DESC LIMIT 200",
-  ).all<{ slug: string; title: string }>();
-  for (const row of recent.results ?? []) {
-    if (tokenSetRatio(article.baslik.toLocaleLowerCase("tr-TR"), row.title.toLocaleLowerCase("tr-TR"))
-      >= DUPLICATE_TITLE_SIMILARITY) {
-      problems.push(`benzer haber mevcut: ${row.slug}`);
-      break;
-    }
-  }
+  const similar = await findSimilarStory(article, env);
+  if (similar) problems.push(`benzer haber mevcut: ${similar}`);
   if (problems.length > 0) {
     // Another worker may have committed the SAME signed request between
     // validation and the duplicate-title/slug check. Reuse the atomic
@@ -438,12 +479,7 @@ export async function editTechnologyAs(
   ).bind(article.sources[0].url, slug).first<any>();
   if (urlConflict) return json({ problems: ["birincil kaynak başka haberde"] }, 409);
 
-  const candidateTitles = await env.DB.prepare(
-    "SELECT slug,title FROM articles WHERE publication_era='technology' AND slug<>?",
-  ).bind(slug).all<{ slug: string; title: string }>();
-  if ((candidateTitles.results ?? []).some((other) =>
-    tokenSetRatio(other.title.toLocaleLowerCase("tr-TR"), article.baslik.toLocaleLowerCase("tr-TR"))
-    >= DUPLICATE_TITLE_SIMILARITY)) {
+  if (await findSimilarStory(article, env, slug)) {
     return json({ problems: ["başlık başka bir habere çok benziyor"] }, 409);
   }
 
