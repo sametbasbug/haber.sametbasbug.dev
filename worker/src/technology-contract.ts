@@ -1,6 +1,7 @@
 /** Three mandatory fields plus an optional, pre-staged cover reference.
  * The server still derives identity, time, headline, slug and summary. */
 import { isCover, type Cover } from "./technology-media.ts";
+import { normalizedReleaseNotes } from "./release-note-source.ts";
 export const TECHNOLOGY_CATEGORIES = [
   "yapay-zeka",
   "yazilim",
@@ -45,6 +46,8 @@ export function normalizeSourceUrl(raw: string): string | null {
       || !url.hostname.includes(".")
       || url.username || url.password || url.port
       || BLOCKED_HOSTS.test(url.hostname)) return null;
+    const noteUrl = normalizedReleaseNotes(url);
+    if (noteUrl) return noteUrl;
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/^(?:utm_.+|fbclid|gclid)$/iu.test(key)) url.searchParams.delete(key);

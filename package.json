@@ -38,7 +38,7 @@
     "haber:kuyruk": "node scripts/technology-draft.mjs kuyruk",
     "haber:kontrol": "node scripts/technology-draft.mjs",
     "gorsel:kucuk": "node scripts/kucuk-gorsel.mjs",
-    "test:technology": "node worker/tools/technology-contract-tests.mjs && node worker/tools/technology-migration-tests.mjs && node worker/tools/technology-publication-tests.mjs && node worker/tools/technology-local-recovery-tests.mjs",
+    "test:technology": "node worker/tools/technology-contract-tests.mjs && node worker/tools/technology-migration-tests.mjs && node worker/tools/technology-publication-tests.mjs && node worker/tools/release-note-verification-tests.mjs && node worker/tools/technology-local-recovery-tests.mjs",
     "test:smoke-url": "node scripts/first-article-url-tests.mjs",
     "test:newsroom-catalog": "node scripts/newsroom-action-catalog-tests.mjs",
     "smoke:newsroom-catalog": "node scripts/newsroom-action-catalog.mjs",
