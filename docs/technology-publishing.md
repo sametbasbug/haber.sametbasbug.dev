@@ -102,6 +102,19 @@ after a final decision needs a new ID.
    For an Epic giveaway, verify the game and deadline, then cite its direct
    store product page first. Different games can have similar offer headlines;
    a locale change on the same game's page is not a new offer.
+
+   For OpenAI's rolling **ChatGPT release notes** (Help Center article 6825453),
+   choose the English edition and look for the exact date heading (H1) and
+   announcement title (H2) beneath it. If it is the **primary** source, cite
+   that specific section as a standard browser text range, e.g.
+   [the December 22 meeting-notes entry](https://help.openai.com/en/articles/6825453-chatgpt-release-notes#:~:text=December%2022%2C%202026,Your%20dot%20can%20follow%20along%20in%20meetings).
+   Use the **source's date**, not the date of your story. Encode the two
+   terms separately and separate them with one literal comma. Do not guess
+   a heading or use a page query, translated URL or arbitrary anchor to
+   distinguish events. The publisher refuses unverified pairs, and a section
+   already used as a primary source is still a duplicate. Other primary
+   sources retain the ordinary duplicate gate; page-level supporting citations
+   are fine. If the document cannot be verified, retain the draft for retry.
 2. For a cover, [prepare and stage the approved image](technology-covers.md).
    Add only the returned `gorsel` object to the draft. Never invent a digest
    or pass a remote image URL. Label AI illustrations as `ai`.

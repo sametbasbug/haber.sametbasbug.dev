@@ -12,6 +12,9 @@ import { coverUrl, storedCover, verifiedCoverBytes, type Cover } from "./technol
 import { validateTechnologyArticle, type TechnologyArticle } from "./technology-contract.ts";
 import { getTechnologyAgentByActor, technologyAgentProfileUrl } from "../../src/data/technologyAgents.ts";
 
+import { RELEASE_NOTES, readSection, storedNoteIdentity } from "./release-note-source.ts";
+import { verifyNoteSection } from "./verify-note-section.ts";
+
 const DUPLICATE_TITLE_SIMILARITY = 82;
 const MAX_LIST = 50;
 const NEWS_ORIGIN = "https://haber.sametbasbug.dev";
@@ -235,6 +238,38 @@ async function findSimilarStory(article: TechnologyArticle, env: Env, excludeSlu
   return null;
 }
 
+/** Primary sources are distinct from supporting citations. For the one known
+ * rolling document compare dated, verified sections across all history,
+ * including withdrawn and legacy rows. Unknown old page-level identities
+ * block reuse until an editor can identify that specific older story. */
+async function primarySourceCheck(url: string, env: Env, own?: { slug: string; origin_url: string | null }) {
+  const conflict = own ? "birincil kaynak başka haberde" : "birincil kaynak daha önce yayımlandı";
+  if (url !== RELEASE_NOTES && !url.startsWith(RELEASE_NOTES + "#:~:text=")) {
+    const other = await env.DB.prepare("SELECT slug FROM articles WHERE origin_url=? AND slug<>?")
+      .bind(url, own?.slug ?? "").first();
+    return { origin: url, ...(other ? { problem: conflict, status: 409 } : {}) };
+  }
+  const previous = own && storedNoteIdentity(own.slug, own.origin_url);
+  const origin = url === RELEASE_NOTES && previous ? previous : url;
+  const candidates = await env.DB.prepare(`SELECT slug,origin_url FROM articles WHERE slug<>? AND (
+    origin_url GLOB 'https://help.openai.com/*' OR origin_url GLOB 'http://help.openai.com/*' OR
+    origin_url GLOB 'https://help.openai.com./*' OR origin_url GLOB 'http://help.openai.com./*')`)
+    .bind(own?.slug ?? "").all<{ slug: string; origin_url: string }>();
+  for (const row of candidates.results ?? []) {
+    const other = storedNoteIdentity(row.slug, row.origin_url);
+    if (other && (origin === RELEASE_NOTES || other === RELEASE_NOTES || other === origin)) {
+      return { origin, problem: conflict, status: 409 };
+    }
+  }
+  if (origin === previous) return { origin }; // Existing proof or unchanged unclassified legacy row.
+  const section = readSection(new URL(origin).hash);
+  if (!section) return { origin, problem: "sürüm notunun resmî tarih ve bölüm başlığı gerekli", status: 422 };
+  const proof = await verifyNoteSection(section);
+  if (proof === "unavailable") return { origin, problem: "sürüm notu bölümü şu anda doğrulanamıyor", status: 503 };
+  if (proof !== "verified") return { origin, problem: "resmî sürüm notlarında bu tarih ve bölüm başlığı doğrulanamadı", status: 422 };
+  return { origin };
+}
+
 export async function publishTechnologyAs(
   identity: Identity,
   input: unknown,
@@ -259,10 +294,10 @@ export async function publishTechnologyAs(
     .bind(slug).first<{ slug: string }>();
   if (existingSlug) problems.push("bu başlık için bir haber zaten bulunuyor");
 
-  const originUrl = article.sources[0].url;
-  const existingSource = await env.DB.prepare("SELECT slug FROM articles WHERE origin_url = ?")
-    .bind(originUrl).first<{ slug: string }>();
-  if (existingSource) problems.push("birincil kaynak daha önce yayımlandı");
+  const sourceCheck = await primarySourceCheck(article.sources[0].url, env);
+  const originUrl = sourceCheck.origin;
+  if (sourceCheck.problem && sourceCheck.status !== 409) return json({ problems: [sourceCheck.problem] }, sourceCheck.status);
+  if (sourceCheck.problem) problems.push(sourceCheck.problem);
 
   const similar = await findSimilarStory(article, env);
   if (similar) problems.push(`benzer haber mevcut: ${similar}`);
@@ -474,10 +509,12 @@ export async function editTechnologyAs(
   const replace = Boolean(input.gorseliKaldir || article.gorsel);
 
   // Kendi satırı hariç tekrar kaynak/başlık engeli.
-  const urlConflict = await env.DB.prepare(
-    "SELECT slug FROM articles WHERE origin_url=? AND slug<>?",
-  ).bind(article.sources[0].url, slug).first<any>();
-  if (urlConflict) return json({ problems: ["birincil kaynak başka haberde"] }, 409);
+  const sourceCheck = await primarySourceCheck(article.sources[0].url, env, row);
+  if (sourceCheck.problem) return json({ problems: [sourceCheck.problem] }, sourceCheck.status);
+
+  // A metadata-only edit of a verified legacy story upgrades its public
+  // citation as well as its duplicate key; never store two conflicting URLs.
+  article.sources[0].url = sourceCheck.origin;
 
   if (await findSimilarStory(article, env, slug)) {
     return json({ problems: ["başlık başka bir habere çok benziyor"] }, 409);
@@ -507,7 +544,7 @@ export async function editTechnologyAs(
         WHERE slug=? AND publication_era='technology' AND updated_at=?`,
     ).bind(
       article.baslik, article.ozet, article.kategori, markdown, rendered.html,
-      article.sources[0].url, now, now, RENDER_VERSION,
+      sourceCheck.origin, now, now, RENDER_VERSION,
       ...(replace
         ? [cover ? coverUrl(cover) : null, cover?.alt ?? null, cover?.kaynak ?? null, cover?.tur ?? null, cover ? 0 : 1]
         : [row.hero_image, row.hero_alt, row.hero_credit, row.hero_kind, row.hero_suppressed]),

@@ -892,5 +892,80 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   console.log("Epic giveaway E2E: distinct games, locale duplicates, ambiguous sources and correction parity passed");
 }
 
+// The 16 December story used this rolling page as its primary citation.
+// Distinguish the real 22 December section, without weakening other gates.
+{
+  const { RELEASE_NOTES: base, EMAIL_SECTION: email, sectionLink } = await import("../src/release-note-source.ts");
+  const { storySources } = await import("../../src/data/storySources.ts");
+  const oldSlug = "chatgpt-plus-aboneleri-kisisel-asistanlarina-e-postayla-gorev-verebilecek";
+  const oldTitle = "ChatGPT Plus aboneleri kişisel asistanlarına e-postayla görev verebilecek";
+  const newTitle = "ChatGPT’deki kişisel asistan Mac’te toplantı notlarını çıkarabiliyor";
+  const meeting = sectionLink({ date: "December 22, 2026", heading: "Your dot can follow along in meetings" });
+  const draft = (title, ...urls) => ({ metin: "# " + title + "\n\n" + prose, kategori: "yapay-zeka", kaynaklar: urls });
+  const sender = selene.actor;
+  const run = async (op, data, k) => (await throughOrbit(op, data, sender, k)).body.output;
+  const publish = (data, key) => run("haber.yayinla", data, key);
+  const edit = (slug, data) => run("haber.duzenle", { slug, gerekce: "Resmî bölüm bilgisi doğrulandı", ...data });
+  const conflict = (out, reason) => {
+    assert.equal(out.durum, 409, JSON.stringify(out));
+    assert.ok(out.problems.includes(reason), JSON.stringify(out));
+  };
+  const dupe = "birincil kaynak daha önce yayımlandı";
+  // Seed a genuinely unscoped pre-migration record rather than publishing
+  // through the new gate. A supplementary citation must not claim a section.
+  const legacy = await publish(draft(oldTitle, "https://example.net/legacy-seed-source"));
+  assert.equal(legacy.slug, oldSlug, JSON.stringify(legacy));
+  database.prepare("UPDATE articles SET origin_url=? WHERE slug=?").run(base, oldSlug);
+  database.prepare("UPDATE article_sources SET url=? WHERE slug=? AND position=0").run(base, oldSlug);
+  assert.equal((await publish(draft("Yapay zekâ uygulamalarında kota koşulları değişiyor",
+    "https://example.net/quota-primary", base))).uygulandi, true);
+  conflict(await publish(draft("E-posta üzerinden görev isteyen Plus kullanıcılarına yeni imkân", email)), dupe);
+  conflict(await publish(draft(newTitle, base + "?event=meetings#made-up")), dupe);
+  const data = draft(newTitle, meeting);
+  const [one, two] = await Promise.all([
+    publish(data, "notes-meeting-replay-first-0001"), publish(data, "notes-meeting-replay-first-0001"),
+  ]);
+  assert.equal(one.uygulandi, true, JSON.stringify(one));
+  assert.deepEqual(two, one);
+  assert.equal((await publish(data, "notes-meeting-replay-first-0001")).slug, one.slug);
+  const alt = "Toplantılarda konuşulanları artık bir asistan özetleyebiliyor";
+  for (const alias of [
+    meeting, meeting.replace("/en/", "/tr/").replace("chatgpt-release-notes", "surum-notlari?version=2"),
+    meeting.replace("help.openai.com/", "help.openai.com./").replace("December", "%44ecember"),
+    base + "#some-id", base + "?same-page", "https://help.openai.com/articles/6825453",
+  ]) conflict(await publish(draft(alt, alias)), dupe);
+  const primary = database.prepare("SELECT body_html,origin_url FROM articles WHERE slug=?").get(one.slug);
+  const sources = database.prepare("SELECT url FROM article_sources WHERE slug=? ORDER BY position").all(one.slug);
+  assert.equal(primary.origin_url, meeting);
+  assert.equal(storySources(primary.body_html, sources)?.items[0]?.url, meeting, "public source href retains the valid range");
+  assert.equal((await edit(one.slug, { metin: data.metin + "\n\nKaynak bölümüne küçük bir açıklama eklendi." })).uygulandi, true);
+  assert.equal((await edit(oldSlug, { metin: draft(oldTitle).metin })).uygulandi, true);
+  assert.equal(database.prepare("SELECT url FROM article_sources WHERE slug=? AND position=0").get(oldSlug).url, email);
+  conflict(await edit(one.slug, { kaynaklar: [email] }), "birincil kaynak başka haberde");
+  conflict(await edit(oldSlug, { kaynaklar: [meeting] }), "birincil kaynak başka haberde");
+  conflict(await publish(draft(oldTitle, "https://example.net/unrelated-origin")), "bu başlık için bir haber zaten bulunuyor");
+  // Unknown old reused page remains a blocking ambiguity, also for signed edits.
+  database.prepare("UPDATE articles SET origin_url=? WHERE slug=?").run(base.replace("/en/", "/fr/") + "?a", oldSlug);
+  conflict(await edit(one.slug, { metin: data.metin }), "birincil kaynak başka haberde");
+  const unknown = sectionLink({ date: "December 18, 2026", heading: "Another update with a distinct date" });
+  conflict(await publish(draft(alt, unknown)), dupe);
+  database.prepare("UPDATE articles SET origin_url=? WHERE slug=?").run(email, oldSlug);
+  // Upstream not available in this isolated test: refuse the source, never publish without evidence.
+  assert.equal((await throughOrbit("haber.yayinla", draft(alt, unknown))).status, 503);
+  assert.equal((await publish(draft(alt, "https://example.org/ordinary-other-source"))).uygulandi, true);
+  conflict(await publish(draft("Bu defa tümüyle farklı bir haber başlığı kullanılıyor",
+    "https://example.org/ordinary-other-source#different")), dupe);
+  // A second race with independent receipt keys / clearly different titles
+  // is rejected by the partial UNIQUE index, even if both prechecks passed.
+  database.prepare("UPDATE articles SET origin_url=? WHERE slug=?").run("https://example.net/race-seed", one.slug);
+  const race = await Promise.all([
+    publish(draft("Mac için görüşme yazıya dökme hizmeti kullanıma açılıyor", meeting)),
+    publish(draft("Kurumsal görüşmelerden not çıkarmak için yeni araç geldi", meeting)),
+  ]);
+  assert.equal(race.filter(x => x.uygulandi).length, 1, JSON.stringify(race));
+  assert.equal(race.filter(x => x.durum === 409).length, 1, JSON.stringify(race));
+  console.log("Rolling notes E2E: signed publish/edit, legacy, aliases, supporting sources, receipts, race and public link passed");
+}
+
 database.close();
 console.log("Technology publication E2E: all checks passed (in-memory SQLite, Orbit JWS, admin idempotency)");
