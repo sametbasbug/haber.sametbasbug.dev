@@ -1,5 +1,5 @@
 // Exercise the actual Workers HTMLRewriter rather than a Node DOM substitute.
-// No credentials, network or D1. Miniflare/workerd are provided by Wrangler.
+// No credentials or external network. D1 is local and ephemeral. Miniflare/workerd are provided by Wrangler.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -18,7 +18,7 @@ let upstream = () => new Response(headings, { headers: { "content-type": "text/h
 let reads = 0;
 const root = new URL("../src/", import.meta.url).pathname;
 const mf = new Miniflare(convertV4MiniflareOptions({
-  modulesRoot: root, compatibilityDate: "2026-12-01",
+  modulesRoot: root, compatibilityDate: "2026-12-01", d1Databases: ["DB"],
   modules: [
     { type: "ESModule", path: root + "test-entry.js", contents:
       'import {verifyNoteSection} from "./verify-note-section.ts"; export default {async fetch(r) { return Response.json(await verifyNoteSection(await r.json())); }}' },
@@ -29,6 +29,20 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   outboundService(req) { reads++; assert.equal(req.url, RELEASE_NOTES); return upstream(); },
 }));
 try {
+  // Apply the production SQL on D1/workerd as well as ordinary SQLite:
+  // their LIKE/GLOB size limits differ. Only canonical sections are unique.
+  const db = await mf.getD1Database("DB");
+  await db.prepare("CREATE TABLE articles (origin_url TEXT)").run();
+  await db.prepare("INSERT INTO articles(origin_url) VALUES (?)").bind(RELEASE_NOTES).run();
+  const migration = readFileSync(new URL("../migrations/0022_release_note_section_identity.sql", import.meta.url), "utf8");
+  await db.prepare(migration).run();
+  const insert = url => db.prepare("INSERT INTO articles(origin_url) VALUES (?)").bind(url).run();
+  await insert(RELEASE_NOTES);
+  await insert(sectionLink(fixed));
+  await assert.rejects(insert(sectionLink(fixed)), /UNIQUE constraint/u);
+  await insert(sectionLink({ date: day, heading: voice }));
+  console.log("D1/workerd: applied section index to populated table; bare duplicates allowed, duplicate section rejected");
+
   const test = async (q) => (await mf.dispatchFetch("http://test/", { method: "POST", body: JSON.stringify(q) })).json();
   assert.equal(await test(fixed), "verified");
   assert.equal(await test({ date: day, heading: voice }), "verified", "nested markup and multiple titles in one day");
