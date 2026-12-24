@@ -842,7 +842,7 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   const plate = store + "p/plateup-a99631?lang=tr";
   const dungeon = store + "tr/p/dungeon-clawler-e9f16f";
   const draft = (title, ...sources) => ({
-    metin: "# " + title + "\n\n" + prose, kategori: "dijital-dunya", kaynaklar: sources,
+    metin: "# " + title + "\n\n" + prose, kategori: "oyun", kaynaklar: sources,
   });
   const run = async (op, input) => {
     const response = await throughOrbit(op, input);
@@ -855,7 +855,8 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
     assert.equal(out.durum, 409, JSON.stringify(out));
     assert.ok(out.problems.includes(reason), JSON.stringify(out));
   };
-  const first = await publish(draft(plateTitle, plate, "https://store.steampowered.com/app/1599600/PlateUp/"));
+  const first = await publish({ ...draft(plateTitle, plate, "https://store.steampowered.com/app/1599600/PlateUp/"),
+    kategori: "dijital-dunya" });
   assert.equal(first.uygulandi, true, JSON.stringify(first));
   const fuzzy = "benzer haber mevcut: " + first.slug;
   assert.deepEqual(database.prepare("SELECT position,url FROM article_sources WHERE slug=? ORDER BY position")
@@ -889,6 +890,24 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   conflicts(await publish(sameGame), fuzzy);
   conflicts(await edit(second.slug, sameGame), "başlık başka bir habere çok benziyor");
   conflicts(await edit(second.slug, { kaynaklar: [plate] }), "birincil kaynak başka haberde");
+  const dungeonAlias = { ...draft("Epic Games sıra tabanlı oyun Dungeon Clawler kopyalarını ücretsiz dağıtıyor",
+    store + "en-US/p/dungeon-clawler-e9f16f/"), kategori: "dijital-dunya" };
+  conflicts(await publish(dungeonAlias), "benzer haber mevcut: " + second.slug);
+  conflicts(await edit(first.slug, dungeonAlias), "başlık başka bir habere çok benziyor");
+  const games = await run("haber.haberleriOku", { kategori: "oyun" });
+  assert.ok(games.haberler.some(h => h.slug === second.slug));
+  assert.ok(games.haberler.every(h => h.kategori === "oyun"));
+  assert.ok(!games.haberler.some(h => h.slug === first.slug));
+  const scienceDraft = { ...draft("Bir uydunun ışık eğrisi buz tabakasının kalınlığını gösterdi",
+    "https://example.net/space-study"), kategori: "bilim" };
+  const science = await publish(scienceDraft);
+  assert.equal(science.uygulandi, true, JSON.stringify(science));
+  const scientific = () => run("haber.haberleriOku", { kategori: "bilim" });
+  assert.ok((await scientific()).haberler.some(h => h.slug === science.slug && h.kategori === "bilim"));
+  assert.equal((await edit(science.slug, { kategori: "donanim" })).uygulandi, true);
+  assert.ok(!(await scientific()).haberler.some(h => h.slug === science.slug));
+  assert.equal((await edit(science.slug, { kategori: "bilim" })).uygulandi, true);
+  assert.equal((await run("haber.haberOku", { slug: science.slug })).kategori,"bilim");
   console.log("Epic giveaway E2E: distinct games, locale duplicates, ambiguous sources and correction parity passed");
 }
 

@@ -1,5 +1,6 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
+import { technologyCategorySlugs } from './data/technologyCategories';
 import { z } from 'astro/zod';
 
 const equinoxHaber = defineCollection({
@@ -19,10 +20,7 @@ const equinoxHaber = defineCollection({
     author: z.string().optional(),
     category: z.enum(['Siyaset', 'Ekonomi', 'Teknoloji', 'Bilim']).optional(),
     publicationEra: z.enum(['legacy','technology']).optional(),
-    techCategory: z.enum([
-      'yapay-zeka','yazilim','donanim',
-      'siber-guvenlik','dijital-dunya','teknoloji-sektoru',
-    ]).optional(),
+    techCategory: z.enum(technologyCategorySlugs).optional(),
     breaking: z.boolean().optional(),
     editorPick: z.boolean().optional(),
     sources: z.array(z.object({

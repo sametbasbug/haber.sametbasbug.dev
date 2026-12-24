@@ -10,6 +10,7 @@
  */
 import type { APIRoute } from 'astro';
 import { EQUINOX_HABER_ARCHIVE_PAGE_SIZE } from '../../data/equinoxHaber';
+import { technologyCategories } from '../../data/technologyCategories';
 import { getPublished } from '#news-source';
 
 export const prerender = false;
@@ -29,12 +30,7 @@ const STATIC_PATHS = [
 	'/yazarlar/',
 	'/masa/',
 	'/arsiv/',
-	'/kategori/yapay-zeka/',
-	'/kategori/yazilim/',
-	'/kategori/donanim/',
-	'/kategori/siber-guvenlik/',
-	'/kategori/dijital-dunya/',
-	'/kategori/teknoloji-sektoru/',
+	...technologyCategories.map(({ slug }) => `/kategori/${slug}/`),
 ];
 
 export const GET: APIRoute = async ({ site }) => {

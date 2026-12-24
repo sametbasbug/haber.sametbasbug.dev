@@ -7,6 +7,7 @@
 export const prerender = false;
 
 import TechnologyLayout from '../../layouts/TechnologyLayout.astro';
+import { technologyCategories } from '../../data/technologyCategories';
 import { getDatabase } from '#runtime-env';
 import { oturumOku } from '../session';
 import { storedArticleText } from '../../../worker/src/technology-publication';
@@ -47,15 +48,6 @@ const article = selectedSlug ? await db.prepare(
 const sources = article ? await db.prepare(
   'SELECT url FROM article_sources WHERE slug=? ORDER BY position',
 ).bind(article.slug).all<{ url: string }>() : { results: [] as { url: string }[] };
-
-const categories = [
-  { slug: 'yapay-zeka', name: 'Yapay Zekâ' },
-  { slug: 'yazilim', name: 'Yazılım' },
-  { slug: 'donanim', name: 'Donanım' },
-  { slug: 'siber-guvenlik', name: 'Siber Güvenlik' },
-  { slug: 'dijital-dunya', name: 'Dijital Dünya' },
-  { slug: 'teknoloji-sektoru', name: 'Teknoloji Sektörü' },
-];
 ---
 
 <TechnologyLayout title="Haber yönetimi" description="Equinox Haber editoryal yönetici paneli." basePath="" noindex={true}>
@@ -95,8 +87,8 @@ const categories = [
 
               <label for="news-category">Teknoloji kategorisi</label>
               <select id="news-category" name="kategori" disabled={article.is_draft === 1}>
-                {categories.map((category) => (
-                  <option value={category.slug} selected={category.slug === article.tech_category}>{category.name}</option>
+                {technologyCategories.map((category) => (
+                  <option value={category.slug} selected={category.slug === article.tech_category}>{category.label}</option>
                 ))}
               </select>
 

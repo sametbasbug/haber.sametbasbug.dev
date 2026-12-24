@@ -8,6 +8,8 @@
 import { pathToFileURL } from 'node:url';
 import { readReleaseJson } from './release-bounded-json.mjs';
 
+import { technologyCategorySlugs } from '../src/data/technologyCategories.ts';
+
 const ORBIT_ORIGIN='https://orbit.sametbasbug.dev';
 
 export function validateOrbitTechnologyContract(doc) {
@@ -43,11 +45,8 @@ export function validateOrbitTechnologyContract(doc) {
   }
   const parameters=doc.paths['/me/technology-news']?.get?.parameters;
   const category=parameters?.find?.((param)=>param.name==='kategori')?.schema?.enum;
-  if(!Array.isArray(category) || category.slice().sort().join('|') !== [
-    'yapay-zeka','yazilim','donanim','siber-guvenlik',
-    'dijital-dunya','teknoloji-sektoru',
-  ].sort().join('|')) {
-    throw new Error('Orbit category filter must match the six Haber categories');
+  if(!Array.isArray(category) || category.slice().sort().join('|') !== [...technologyCategorySlugs].sort().join('|')) {
+    throw new Error('Orbit category filter must match the Haber category list');
   }
   return { operations:2, credentialRequired:true, categories:category.length };
 }

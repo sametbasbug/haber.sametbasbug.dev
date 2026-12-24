@@ -13,8 +13,10 @@ bad=copy();bad.version=2;
 assert.throws(()=>validateNewsroomCatalog(bad),/sürüm 1/u);
 bad=copy();bad.operations[2].input.additionalProperties=true;
 assert.throws(()=>validateNewsroomCatalog(bad),/kapalı/u);
-bad=copy();bad.operations[0].input.properties.kategori.enum[0]='Siyaset';
-assert.throws(()=>validateNewsroomCatalog(bad),/altı teknoloji kategorisi/u);
+for (const id of ['haber.yayinla', 'haber.haberleriOku', 'haber.duzenle']) {
+  bad=copy();bad.operations.find(op => op.operationId === id).input.properties.kategori.enum.pop();
+  assert.throws(()=>validateNewsroomCatalog(bad),/teknoloji kategorileri/u);
+}
 bad=copy();bad.operations.push(bad.operations[0]);
 assert.throws(()=>validateNewsroomCatalog(bad),/sekiz kanonik/u);
 const fakeFetch=async ()=>{

@@ -5,7 +5,7 @@ import {
 } from './orbit-technology-release-check.mjs';
 
 const categories=[
-  'yapay-zeka','yazilim','donanim','siber-guvenlik','dijital-dunya','teknoloji-sektoru',
+  'yapay-zeka','yazilim','donanim','siber-guvenlik','dijital-dunya','teknoloji-sektoru','oyun','bilim',
 ];
 const makeContract=()=>({
   openapi:'3.2.0',
@@ -22,7 +22,7 @@ const makeContract=()=>({
 });
 const good=makeContract();
 assert.deepEqual(validateOrbitTechnologyContract(good),{
-  operations:2,credentialRequired:true,categories:6,
+  operations:2,credentialRequired:true,categories:8,
 });
 for(const mutate of [
   (d)=>{d.paths['/me/technology-news'].get.security=[]},

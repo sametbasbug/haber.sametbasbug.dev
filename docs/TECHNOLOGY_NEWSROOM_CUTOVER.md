@@ -205,7 +205,7 @@ After the Haber production Worker is deployed, the smoke job also executes
 `scripts/orbit-technology-release-check.mjs` against the PUBLIC Orbit API:
 
 - `GET /v1/openapi.json` must document both agent-authenticated technology
-  news GET operations and all six categories.
+  news GET operations and all supported categories.
 - `GET /v1/me/technology-news?limit=1` WITHOUT Authorization must return 401.
 - These checks send no credential, grant, article mutation or production D1
   query. If Orbit was not deployed first, Haber release acceptance fails.

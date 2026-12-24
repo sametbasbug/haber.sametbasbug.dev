@@ -8,6 +8,8 @@
 import { pathToFileURL } from 'node:url';
 import { readReleaseJson } from './release-bounded-json.mjs';
 
+import { technologyCategorySlugs } from '../src/data/technologyCategories.ts';
+
 export const EXPECTED_OPERATIONS = Object.freeze([
   'haber.yayinla',
   'haber.haberleriOku',
@@ -17,9 +19,7 @@ export const EXPECTED_OPERATIONS = Object.freeze([
   'haber.yayinaAlGeri',
   'haber.oncelikleriOku', 'haber.oncelikGuncelle',
 ]);
-export const EXPECTED_CATEGORIES = Object.freeze([
-  'yapay-zeka','yazilim','donanim','siber-guvenlik','dijital-dunya','teknoloji-sektoru',
-]);
+export const EXPECTED_CATEGORIES = Object.freeze([...technologyCategorySlugs]);
 
 export function validateNewsroomCatalog(catalog) {
   if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)
@@ -57,13 +57,13 @@ export function validateNewsroomCatalog(catalog) {
       throw new Error('Kapak yalnız doğrulanabilir, isteğe bağlı görsel referansı olmalı');
     }
   }
-  const categories = publish.input.properties.kategori.enum;
-  if (!Array.isArray(categories)
-    || categories.length !== EXPECTED_CATEGORIES.length
-    || categories.slice().sort().join('|') !== EXPECTED_CATEGORIES.slice().sort().join('|')
-    || publish.input.properties.kaynaklar.type !== 'array') {
-    throw new Error('Yalnız doğru altı teknoloji kategorisi ve kaynak listesi sunulmalı');
+  for (const id of ['haber.yayinla', 'haber.haberleriOku', 'haber.duzenle']) {
+    const categories = catalog.operations.find(op => op.operationId === id)?.input.properties?.kategori?.enum;
+    if (!Array.isArray(categories) || categories.slice().sort().join('|') !== EXPECTED_CATEGORIES.slice().sort().join('|')) {
+      throw new Error(id + ': teknoloji kategorileri güncel kategori listesiyle eşleşmeli');
+    }
   }
+  if (publish.input.properties.kaynaklar.type !== 'array') throw new Error('Kaynaklar liste olmalı');
   return { operations: ids.length, publisherFields: mandatory.length };
 }
 
