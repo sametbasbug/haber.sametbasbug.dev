@@ -194,7 +194,7 @@ async function missingCover(cover: Cover | undefined, env: Env) {
 // the ordinary score. The six-character suffix is NOT a standalone game ID.
 const EPIC_STORE = "https://store.epicgames.com/";
 function epicGiveaway(title: string, category: string, primary: string | null) {
-  if (category !== "dijital-dunya" || !primary?.startsWith(EPIC_STORE)) return null;
+  if ((category !== "oyun" && category !== "dijital-dunya") || !primary?.startsWith(EPIC_STORE)) return null;
   const match = /^(?:[a-z]{2}(?:-[a-zA-Z]{2,4})?\/)?p\/(([a-z0-9]+(?:-[a-z0-9]+)*)-[a-f0-9]{6})\/?(?:\?lang=[a-z]{2}(?:-[a-zA-Z]{2,4})?)?$/u
     .exec(primary.slice(EPIC_STORE.length));
   if (!match) return null;

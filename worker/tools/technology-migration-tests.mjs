@@ -151,5 +151,43 @@ for (const mode of ['valid', 'missing', 'disabled', 'cannot-publish', 'no-sponso
     db.close();
   }
 }
+// Exercise the upgrade with existing rows and children, not just an empty
+// database. Replacing the articles table would silently cascade saved stories.
+{
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec('PRAGMA foreign_keys=ON');
+    const upgrade = '0023_game_science_categories.sql';
+    for (const file of files.filter(file => file < upgrade)) {
+      db.exec(readFileSync(new URL(file, root), 'utf8'));
+    }
+    const old = ['yapay-zeka','yazilim','donanim','siber-guvenlik','dijital-dunya','teknoloji-sektoru'];
+    const insert = db.prepare(`INSERT INTO articles(slug,title,description,category,author,body_md,body_html,
+      render_version,pub_date,updated_date,created_at,updated_at,publication_era,tech_category)
+      VALUES (?,'Title','Summary','Teknoloji','Test','Text','<p>Text</p>',1,'A','B','C','D',?,?)`);
+    for (const category of old) insert.run(category,'technology',category);
+    insert.run('historical','legacy',null);
+    db.exec(`INSERT INTO saved_news VALUES ('synthetic','dijital-dunya','date','reader');
+      INSERT INTO article_sources VALUES ('dijital-dunya',0,'source','https://example.net/game');
+      INSERT INTO article_tags VALUES ('dijital-dunya','fixture',0);
+      INSERT INTO article_revisions(slug,action,previous_body_md,previous_category,previous_sources_json,
+        previous_updated_at,actor_subject,reason,created_at)
+        VALUES ('dijital-dunya','edit','old text','dijital-dunya','[]','old','synthetic','test','now');`);
+    const tables = ['articles','saved_news','article_sources','article_tags','article_revisions'];
+    const snapshot = () => tables.map(table => db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all());
+    const before = snapshot();
+    const schema = () => db.prepare("SELECT name,sql FROM sqlite_schema WHERE type='index' AND tbl_name='articles' ORDER BY name").all();
+    const indexes = schema();
+    assert.throws(() => insert.run('old-reject','technology','oyun'), /CHECK/u);
+    db.exec(readFileSync(new URL(upgrade, root), 'utf8'));
+    assert.deepEqual(snapshot(),before);
+    assert.deepEqual(schema(),indexes);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+    for (const category of ['oyun','bilim']) insert.run(category,'technology',category);
+    assert.throws(() => insert.run('bad','technology','not-a-category'), /CHECK/u);
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assertions += 6;
+  } finally { db.close(); }
+}
 console.log('Haber 2.0 publisher/admin SQL migrations: '+assertions+
   ' checks, five isolated sponsor states, no accidental privilege grants');

@@ -52,7 +52,12 @@ JSON
   remains unknown. Never infer local availability or confuse where a feature
   was announced with the product, plan or surface where it actually works.
 - Use one category: `yapay-zeka`, `yazilim`, `donanim`, `siber-guvenlik`,
-  `dijital-dunya` or `teknoloji-sektoru`. Start with `# Başlık` (8–160
+  `dijital-dunya`, `teknoloji-sektoru`, `oyun` or `bilim`. Use `oyun` for
+  game releases, major updates and storefront offers, and `bilim` for
+  scientific discoveries, research and space missions. Choose by the main
+  development: a new GPU or a studio acquisition can still belong under
+  hardware or industry respectively.
+- Start with `# Başlık` (8–160
   characters in the title); write at least 70 characters after it and
   100–25,000 overall. The first paragraph becomes the summary. No HTML,
   images, author fields, private notes in the article or source footer.

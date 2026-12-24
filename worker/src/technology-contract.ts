@@ -2,15 +2,9 @@
  * The server still derives identity, time, headline, slug and summary. */
 import { isCover, type Cover } from "./technology-media.ts";
 import { normalizedReleaseNotes } from "./release-note-source.ts";
-export const TECHNOLOGY_CATEGORIES = [
-  "yapay-zeka",
-  "yazilim",
-  "donanim",
-  "siber-guvenlik",
-  "dijital-dunya",
-  "teknoloji-sektoru",
-] as const;
+import { technologyCategorySlugs } from "../../src/data/technologyCategories.ts";
 
+export const TECHNOLOGY_CATEGORIES = technologyCategorySlugs;
 export type TechnologyCategory = (typeof TECHNOLOGY_CATEGORIES)[number];
 
 export interface TechnologyInput {

@@ -13,7 +13,12 @@ assert.equal(parsed.article.kategori, "yapay-zeka");
 assert.equal(parsed.article.sources[0].name, "example.com");
 assert.equal(parsed.article.kaynaklar[0], "https://www.example.com/news");
 assert.equal(parsed.article.ozet.startsWith("Şirket yeni sürümünü duyurdu"), true);
-assert.equal(TECHNOLOGY_CATEGORIES.length, 6);
+assert.deepEqual(TECHNOLOGY_CATEGORIES, [
+  "yapay-zeka", "yazilim", "donanim", "siber-guvenlik", "dijital-dunya", "teknoloji-sektoru", "oyun", "bilim",
+]);
+for (const kategori of TECHNOLOGY_CATEGORIES) {
+  assert.equal(validateTechnologyArticle({ ...good, kategori }).article?.kategori, kategori);
+}
 
 const rejects = [
   [{ ...good, author: "Nyx AI" }, "izin verilmeyen alan: author"],
