@@ -8,21 +8,23 @@ interface Props {
     data: { title: string; author?: string; pubDate: Date; techCategory?: string };
   };
   basePath?: string;
+  heading?: 'h2' | 'h3';
+  priority?: boolean;
 }
-const { entry, basePath = '' } = Astro.props;
+const { entry, basePath = '', heading: Heading = 'h3', priority = false } = Astro.props;
 const { title, author, pubDate, techCategory } = entry.data;
 const image = storyImage(entry);
 ---
 <article class:list={['ep-card', { 'ep-card--text': !image }]} data-tech-article data-topic={techCategory}>
   {image && (
     <figure class="ep-image">
-      <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+      <img src={image.src} alt={image.alt} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" />
       {image.isAI && <figcaption>AI <span>· Temsili</span></figcaption>}
     </figure>
   )}
   <div>
     <div class="ep-kicker">{categoryLabel(techCategory)}</div>
-    <h3><a href={`${basePath}/${entry.id}/`}>{title}</a></h3>
+    <Heading class="card-title"><a href={`${basePath}/${entry.id}/`}>{title}</a></Heading>
     <div class="ep-meta">
       <strong>{(author || 'Equinox Haber').replace(/ AI$/u, '')}</strong>
       <time datetime={pubDate.toISOString()}>{formatNewsDate(pubDate)}</time>
@@ -39,7 +41,7 @@ const image = storyImage(entry);
   .ep-card--text { grid-template-columns: 1fr; }
   .ep-image { aspect-ratio: 1.32; }
   .ep-image figcaption { font-size: 10px; padding: 4px 7px; }
-  h3 {
+  .card-title {
     font-size: clamp(22px, 1.9vw, 31px); letter-spacing: -.026em;
     font-weight: 700; line-height: 1.11; margin: 11px 0 0;
     text-wrap: pretty; overflow-wrap: anywhere;
@@ -50,7 +52,7 @@ const image = storyImage(entry);
   .ep-kicker { font-size: 11px; }
   @media (hover: hover) {
     .ep-card:hover img { transform: scale(1.035); }
-    .ep-card:hover h3 { color: var(--text-accent); }
+    .ep-card:hover .card-title { color: var(--text-accent); }
   }
   @media (max-width: 1050px) {
     .ep-image { aspect-ratio: 1; }
@@ -59,14 +61,14 @@ const image = storyImage(entry);
   @media (max-width: 850px) {
     .ep-card:not(.ep-card--text) { grid-template-columns: minmax(0, 32fr) minmax(0, 68fr); }
     .ep-image { aspect-ratio: 1.45; }
-    h3 { font-size: 25px; }
+    .card-title { font-size: 25px; }
   }
   @media (max-width: 600px) {
     .ep-card { gap: 15px; }
     .ep-image { aspect-ratio: 1; }
     .ep-image figcaption { padding: 3px 5px; }
     .ep-meta { margin-top: 9px; font-size: 11px; }
-    h3 { font-size: clamp(17px, 4.9vw, 21px); margin-top: 6px; }
+    .card-title { font-size: clamp(17px, 4.9vw, 21px); margin-top: 6px; }
     .ep-kicker { font-size: 10px; }
   }
   @media (max-width: 360px) {
