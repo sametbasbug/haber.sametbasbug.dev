@@ -15,7 +15,9 @@ function check(ok, label) { assert.ok(ok, label); count++; }
 check(home.includes("publicationEra: 'technology'"), 'only current technology feed');
 check(!home.includes("publicationEra: 'legacy'"), 'historical feed not fetched into homepage');
 check(!home.includes('<h1>Teknoloji</h1>'), 'no giant duplicative technology heading');
-check(/<h1\b[\s\S]*?\{lead\.data\.title\}[\s\S]*?<\/h1>/u.test(home), 'lead headline uses published data');
+check(/<h1\b[^>]*>Son haberler<\/h1>/u.test(home), 'home opens with the latest-news heading');
+check(!home.includes('lead-story') && /entries\.map\([\s\S]*?<TechnologyCard/u.test(home),
+  'the full page, including the latest story, uses the normal card grid');
 check(home.includes('role="status"') && home.includes('Şu anda yayımlanmış bir haber bulunmuyor.'), 'explicit empty feed instead of fabricated stories');
 check(!home.includes('Arşivden teknoloji'), 'old archive never surfaced');
 
@@ -27,9 +29,9 @@ const heroImage = '/images/generated/technology/' + 'a'.repeat(64) + '.webp';
 const cover = storyImage({ ...story, data: { heroImage, heroAlt: 'İşlemci', heroKind: 'ai' } });
 check(cover?.src === heroImage && cover.alt === 'İşlemci' && cover.isAI, 'approved cover, alt text and AI provenance');
 check(storyImage({ ...story, data: { heroImage, heroSuppressed: true } }) === null, 'suppressed covers stay hidden');
-for (const surface of [home, category, read('src/components/news/TechnologyCard.astro'), read('src/components/news/TechnologyStory.astro')]) {
+for (const surface of [category, read('src/components/news/TechnologyCard.astro'), read('src/components/news/TechnologyStory.astro')]) {
   check(surface.includes('storyImage(') && /<img\b[^>]*\balt=\{image\.alt\}/u.test(surface),
-    'front page, categories, cards and story use accessible cover images');
+    'categories, feed cards and story use accessible cover images');
 }
 
 const prose = '<p><a href="https://example.org/">Metindeki bağlantı</a></p>';
