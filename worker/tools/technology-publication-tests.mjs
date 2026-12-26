@@ -908,6 +908,38 @@ assert.ok(!catalog.operations.some(x=>/pano|legacy|teknoloji/i.test(x.operationI
   assert.ok(!(await scientific()).haberler.some(h => h.slug === science.slug));
   assert.equal((await edit(science.slug, { kategori: "bilim" })).uygulandi, true);
   assert.equal((await run("haber.haberOku", { slug: science.slug })).kategori,"bilim");
+  // Real store page forms from consecutive giveaways. Their offer headlines
+  // exceed the ordinary similarity threshold; a suffix is not required by Epic.
+  const seaUrl = store + "tr/p/sea-of-stars-sunset-edition-c9cf97";
+  const deathloopUrl = store + "tr/p/deathloop";
+  const sea = draft("Sea of Stars: Sunset Edition, Epic Games Store’da 25 Aralık akşamına kadar ücretsiz", seaUrl);
+  const deathloop = draft("Deathloop, Epic Games Store’da 26 Aralık akşamına kadar ücretsiz", deathloopUrl);
+  const seaResult = await publish(sea);
+  assert.equal(seaResult.uygulandi, true, JSON.stringify(seaResult));
+  const deathResult = await publish(deathloop);
+  assert.equal(deathResult.uygulandi, true, JSON.stringify(deathResult));
+  for (const [slug, offer] of [[seaResult.slug, sea], [deathResult.slug, deathloop]]) {
+    assert.equal((await edit(slug, offer)).uygulandi, true, "corrections recognize both product page forms");
+  }
+  const differentHeadline = "Epic Games, Arkane’in zaman döngülü aksiyon oyunu Deathloop için kopyaları ücretsiz dağıtıyor";
+  for (const alias of ["en-US/p/deathloop/", "p/deathloop?lang=tr", "de/p/deathloop?utm_medium=rss", "tr/p/deathloop-12ab34"]) {
+    const same = draft(differentHeadline, store + alias);
+    conflicts(await publish(same), "benzer haber mevcut: " + deathResult.slug);
+    conflicts(await edit(seaResult.slug, same), "başlık başka bir habere çok benziyor");
+  }
+  const seaAlias = draft("Epic Games, Sea of Stars: Sunset Edition kopyalarını ücretsiz dağıtıyor",
+    store + "p/sea-of-stars-sunset-edition?lang=en-US");
+  conflicts(await publish(seaAlias), "benzer haber mevcut: " + seaResult.slug);
+  conflicts(await edit(deathResult.slug, seaAlias), "başlık başka bir habere çok benziyor");
+  // Even a template headline that echoes a sale placeholder must not grant
+  // a distinct game identity. Exact primary/slug checks remain independent.
+  for (const placeholder of ["holidaysale-mysterygame10-2026", "free-games"]) {
+    const blocked = await publish(draft(
+      placeholder.replaceAll("-", " ") + ", Epic Games Store’da 26 Aralık akşamına kadar ücretsiz",
+      store + "tr/p/" + placeholder));
+    assert.equal(blocked.durum, 409, JSON.stringify(blocked));
+    assert.ok(blocked.problems.some(p => p.startsWith("benzer haber mevcut: ")), JSON.stringify(blocked));
+  }
   console.log("Epic giveaway E2E: distinct games, locale duplicates, ambiguous sources and correction parity passed");
 }
 

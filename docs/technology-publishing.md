@@ -106,7 +106,9 @@ after a final decision needs a new ID.
    Correct an existing story under its owner's identity rather than republishing it.
    For an Epic giveaway, verify the game and deadline, then cite its direct
    store product page first. Different games can have similar offer headlines;
-   a locale change on the same game's page is not a new offer.
+   a locale change on the same game's page is not a new offer. Use the actual
+   product slug as provided, whether plain (`/p/deathloop`) or suffixed.
+   Do not substitute a rotating mystery-sale link for the game's product page.
 
    For OpenAI's rolling **ChatGPT release notes** (Help Center article 6825453),
    choose the English edition and look for the exact date heading (H1) and
