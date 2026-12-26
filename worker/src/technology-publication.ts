@@ -191,19 +191,23 @@ async function missingCover(cover: Cover | undefined, env: Env) {
 
 // Only a named, time-limited giveaway backed by the primary Epic product
 // page can disambiguate a templated headline. Unknown formats fall back to
-// the ordinary score. The six-character suffix is NOT a standalone game ID.
+// the ordinary score. Many official slugs have no six-hex suffix at all.
 const EPIC_STORE = "https://store.epicgames.com/";
 function epicGiveaway(title: string, category: string, primary: string | null) {
   if ((category !== "oyun" && category !== "dijital-dunya") || !primary?.startsWith(EPIC_STORE)) return null;
-  const match = /^(?:[a-z]{2}(?:-[a-zA-Z]{2,4})?\/)?p\/(([a-z0-9]+(?:-[a-z0-9]+)*)-[a-f0-9]{6})\/?(?:\?lang=[a-z]{2}(?:-[a-zA-Z]{2,4})?)?$/u
+  const match = /^(?:[a-z]{2}(?:-[a-zA-Z]{2,4})?\/)?p\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?(?:\?lang=[a-z]{2}(?:-[a-zA-Z]{2,4})?)?$/u
     .exec(primary.slice(EPIC_STORE.length));
   if (!match) return null;
   const words = " " + title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
-  const name = " " + match[2].replaceAll("-", " ") + " ";
+  const product = match[1];
+  const base = product.replace(/-[a-f0-9]{6}$/u, "");
+  // Store-wide offers and rotating campaign placeholders do not identify a game.
+  if (base === "free-games" || /(?:^|-)mystery-?game(?:[0-9]+)?(?:-|$)/u.test(base)) return null;
+  const name = " " + base.replaceAll("-", " ") + " ";
   if (/ (?:dlc|demo|ek paket|ek içerik|eklenti|season pass|sezon bileti) /u.test(words)) return null;
   if (!words.includes(name) || !words.includes(" epic games ")
     || !/(?: kadar ücretsiz | ücretsiz (?:veriyor|dağıtıyor|sunuyor) )/u.test(words)) return null;
-  return { product: match[1], name, words };
+  return { product, base, name, words };
 }
 
 async function findSimilarStory(article: TechnologyArticle, env: Env, excludeSlug?: string) {
@@ -227,7 +231,10 @@ async function findSimilarStory(article: TechnologyArticle, env: Env, excludeSlu
     if (incoming && !row.ambiguous) {
       const existing = epicGiveaway(row.title, row.tech_category, row.origin_url);
       if (existing) {
-        if (incoming.product === existing.product) return row.slug;
+        // Treat a bare slug and that exact slug with Epic's trailing token
+        // conservatively as aliases. Never identify games by the token alone.
+        if (incoming.product === existing.product || incoming.product === existing.base
+          || existing.product === incoming.base) return row.slug;
         // Each headline must identify its own game, not both (roundups,
         // overlapping names or edition variants still use the normal gate).
         if (!incoming.words.includes(existing.name) && !existing.words.includes(incoming.name)) continue;
